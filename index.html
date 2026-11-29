@@ -63,6 +63,11 @@
             min-width: 0px;
         }
 
+        div.row > * {
+            background-color: white;
+            border: 2px solid black;
+        }
+
         h1 {
             font-size: 24px;
         }
@@ -93,6 +98,28 @@
 
         button {
             cursor: pointer;
+        }
+
+        div.row > *.enlarged {
+            z-index: 9999;
+            border: 6px solid black;
+            border-radius: 6px;
+        }
+
+        #map.enlarged {
+            transform: translate(50%, calc(50% + 4px)) scale(2);
+        }
+
+        #dag.enlarged {
+            transform: translate(-50%, calc(50% + 4px)) scale(2);
+        }
+
+        #chart.enlarged {
+            transform: translate(50%, calc(-50% - 6px)) scale(2);
+        }
+
+        #table.enlarged {
+            transform: translate(-50%, calc(-50% - 6px)) scale(2);
         }
     </style>
 </head>
@@ -132,6 +159,16 @@
 
         const { directions, services, stop_segs } = window.perfData.schedules[scheduleId];
         const stops = window.perfData.stops;
+
+        document.querySelectorAll("div.row > *").forEach(el => el.addEventListener("dblclick", ev => {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            const wasEnlarged = el.classList.contains("enlarged");
+            document.querySelectorAll("div.row > *").forEach(e => e.classList.remove("enlarged"));
+            if (!wasEnlarged) {
+                el.classList.add("enlarged");
+            }
+        }));
 
         const map = L.map("map", {
             fadeAnimation: false,
