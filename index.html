@@ -277,6 +277,7 @@
 
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
+        let grid;
 
         function resetFilters() {
             document.getElementById("min-trip-count").value = 2; // 1 contains too many outliers
@@ -337,6 +338,7 @@
             });
 
             resetSVG();
+            resetTable();
         }
         document.getElementById("reset").addEventListener("click", () => resetMap());
         resetMap(false);
@@ -690,6 +692,14 @@
             console.log(selectedData); // TODO: Remove this line after debugging
         }
 
+        function resetTable() {
+            if (grid) {
+                grid?.dispose();
+                grid = null;
+            }
+            document.getElementById("table").innerHTML = "";
+        }
+
         function populateTable() {
             const segsByTrip = {};
             for (const [key, segs] of Object.entries(selectedData.filteredSegs)) {
@@ -721,7 +731,8 @@
                 [...new Set(Object.keys(selectedData.filteredSegs).map(key => key.slice(0, key.lastIndexOf("-"))))].sort()
             ).map((key) => ({ name: key }));
 
-            const grid = canvasDatagrid({
+            resetTable();
+            grid = canvasDatagrid({
                 autoResizeColumns: true,
                 data: Object.values(segsByTrip),
                 editable: false,
@@ -743,11 +754,11 @@
 
             grid.addEventListener("contextmenu", e => {
                 const col = e?.cell?.header?.name;
-                if (!col) {
+                if (!col || tripInfoKeys.includes(col)) {
                     return;
                 }
                 e.items.splice(1, 0, {
-                    title: "Filter non-blanks",
+                    title: `Filter non-blanks in ${col}`,
                     click: () => setTimeout(() => grid.setFilter(col, "non-blanks"), 0)
                 });
             });
@@ -755,7 +766,7 @@
             function hideEmptyColumns() {
                 const visibleRows = grid.viewData || grid.data || [];
                 grid.schema.forEach(col => {
-                    if (col.name in tripInfoKeys) {
+                    if (tripInfoKeys.includes(col.name)) {
                         return;
                     }
                     col.hidden = visibleRows.every(row => row[col.name] === undefined);
