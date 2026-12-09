@@ -723,29 +723,35 @@
                 }
             }
 
-            const tripInfoKeys = ["tripId", "run", "direction", "day", "startHour", "endHour"];
-            const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]));
+            const tripInfoKeys = ["tripId", "day", "run", "direction", "startHour", "endHour"];
+            const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]).reverse());
+            const stopSegTooltips = {};
+
             const schema = tripInfoKeys.concat(
-                [...new Set(Object.keys(selectedData.filteredSegs).map(key => key.slice(0, key.lastIndexOf("-"))))].sort((a, b) => {
+                [...new Set(Object.keys(selectedData.filteredSegs).map(key => {
+                    const [from, to, dir] = key.split("-");
+                    stopSegTooltips[`${from}-${to}`] = `${from} ${stops[from][0]}\n${to} ${stops[to][0]}`;
+                    return `${from}-${to}`;
+                }))].sort((a, b) => {
                     const [aFrom, aTo] = a.split("-"), [bFrom, bTo] = b.split("-");
                     return stopOrder[aFrom] - stopOrder[bFrom] || stopOrder[aTo] - stopOrder[bTo];
                 })
-            ).map((key) => ({ name: key }));
+            ).map((key) => ({ name: key, type: ["day", "run", "direction"].includes(key) ? "string" : "number" }));
 
             resetTable();
             grid = canvasDatagrid({
-                autoResizeColumns: true,
+                allowColumnReordering: false,
                 data: Object.values(segsByTrip),
                 editable: false,
                 fillLastColumn: false,
                 parentNode: document.getElementById("table"),
                 saveAppearance: false,
-                schema,
                 showClearSettingsOption: false,
                 showFilter: true,
             });
             grid.style.width = "100%";
             grid.style.height = "100%";
+            // grid.frozenColumn = 2;
 
             Object.keys(grid.filters).forEach(type => {
                 const origFilter = grid.filters[type];
@@ -754,6 +760,31 @@
                         return val !== undefined;
                     }
                     return origFilter(val, filterFor);
+                }
+            });
+
+            const origSetFilter = grid.setFilter.bind(grid);
+            grid.setFilter = (col, val) => {
+                origSetFilter(col, val);
+                hideEmptyColumns();
+            };
+    
+            grid.schema = schema; // Setting schema binds the filter functions
+            grid.schema.forEach(col => {
+                grid.fitColumnToValues(col.name);
+            });
+
+            grid.addEventListener("mousemove", e => {
+                if (
+                    e?.cell?.isColumnHeader &&
+                    stopSegTooltips.hasOwnProperty(e?.cell?.header?.name) &&
+                    grid.dragMode === "cell"
+                ) {
+                    grid.title = stopSegTooltips[e.cell.header.name];
+                    grid.style.cursor = "help";
+                } else {
+                    grid.removeAttribute("title");
+                    grid.style.cursor = grid.dragMode === "cell" ? "default" : grid.dragMode;
                 }
             });
 
@@ -791,11 +822,6 @@
                 })
                 grid.resize();
                 grid.draw();
-            };
-            const origSetFilter = grid.setFilter.bind(grid);
-            grid.setFilter = (col, val) => {
-                origSetFilter(col, val);
-                hideEmptyColumns();
             };
         }
 
