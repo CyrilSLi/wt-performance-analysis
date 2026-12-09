@@ -10,6 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1/dist/leaflet.markercluster.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dagre-d3@0.6.4/dist/dagre-d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-datagrid@0.27/dist/canvas-datagrid.min.js"></script>
     <script src="https://wt-performance-analysis-r2.cyrilsli.workers.dev/data.js"></script>
     <style>
         * {
@@ -66,6 +67,15 @@
         div.row > * {
             background-color: white;
             border: 2px solid black;
+        }
+
+        div.row > *:empty::before {
+            display: flex;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            content: attr(id);
+            font-size: 24px;
         }
 
         h1 {
@@ -668,7 +678,16 @@
             svg.attr("viewBox", `${bbox.x - svgMargin} ${bbox.y - svgMargin} ${bbox.width + 2 * svgMargin} ${bbox.height + 2 * svgMargin}`);
             svg.call(d3zoom);
 
+            populateTable();
+
             console.log(selectedData); // TODO: Remove this line after debugging
+        }
+
+        function populateTable() {
+            const grid = canvasDatagrid({
+                parentNode: document.getElementById("table"),
+                editable: false,
+            });
         }
 
         function exportSVG() {
