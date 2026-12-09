@@ -615,7 +615,7 @@
                         curve: d3.curveBasis,
                         arrowhead: "vee",
                         label: edgeStats.join(" "),
-                        tooltip: `${edgeStats[0]} rows, ${edgeStats[1]} unique trips, ${edgeStats[2]} unique days, ${edgeStats[3]} hours, median time ${edgeStats[4]}`,
+                        tooltip: `${from}-${to}\n${edgeStats[0]} data rows\n${edgeStats[1]} unique trips\n${edgeStats[2]} unique days\n${edgeStats[3]} hours covered\n${edgeStats[4]} median time`,
                         style: `stroke: ${edgeColorScale(medianTimes[key])};`
                     });
                 }
