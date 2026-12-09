@@ -762,12 +762,6 @@
                     return origFilter(val, filterFor);
                 }
             });
-
-            const origSetFilter = grid.setFilter.bind(grid);
-            grid.setFilter = (col, val) => {
-                origSetFilter(col, val);
-                hideEmptyColumns();
-            };
     
             grid.schema = schema; // Setting schema binds the filter functions
             grid.schema.forEach(col => {
@@ -789,16 +783,6 @@
             });
 
             grid.addEventListener("contextmenu", e => {
-                e.items.forEach(item => {
-                    if (typeof item.title === "string" && item.title.startsWith("Remove filter on ")) {
-                        const origClick = item.click;
-                        item.click = function (...args) {
-                            origClick.apply(this, args);
-                            setTimeout(hideEmptyColumns, 0);
-                        };
-                    }
-                });
-
                 if (e?.cell?.isCorner) {
                     return;
                 }
@@ -812,17 +796,32 @@
                 });
             });
 
-            function hideEmptyColumns() {
-                const visibleRows = grid.viewData || grid.data || [];
+            let prevViewData = null;
+            grid.addEventListener("resize", () => {
+                if (grid.viewData === prevViewData) {
+                    return;
+                }
+                prevViewData = grid.viewData;
+                const visibleRows = grid.viewData || [];
+                if (visibleRows.length === 0) {
+                    return;
+                }
+
+                let changed = false;
                 grid.schema.forEach(col => {
                     if (tripInfoKeys.includes(col.name)) {
                         return;
                     }
-                    col.hidden = visibleRows.every(row => row[col.name] === undefined);
+                    const shouldHide = visibleRows.every(row => row[col.name] === undefined);
+                    if (col.hidden !== shouldHide) {
+                        col.hidden = shouldHide;
+                        changed = true;
+                    }
                 })
-                grid.resize();
-                grid.draw();
-            };
+                if (changed) {
+                    grid.resize();
+                }
+            });
         }
 
         function exportSVG() {
