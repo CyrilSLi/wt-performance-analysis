@@ -499,7 +499,7 @@
 
         function renderDAG() { // Side effect: sets selectedData
             console.log("Rendering DAG...");
-            selectedData = { filteredSegs: {}, longestPaths: {} };
+            selectedData = { filteredSegs: {}, longestPaths: {}, allSortedStops: [] };
             const svg = resetSVG();
 
             const enlargedPane = document.querySelector("#panes > .enlarged");
@@ -624,6 +624,8 @@
                 const inner = group.append("g").attr("transform", "translate(0, 10)");
 
                 const sortedStops = dagreD3.graphlib.alg.topsort(graph);
+                selectedData.allSortedStops.push(...sortedStops);
+
                 const dist = {}, prev = {};
                 sortedStops.forEach(stopId => {
                     dist[stopId] = 0;
@@ -722,8 +724,12 @@
             }
 
             const tripInfoKeys = ["tripId", "run", "direction", "day", "startHour", "endHour"];
+            const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]));
             const schema = tripInfoKeys.concat(
-                [...new Set(Object.keys(selectedData.filteredSegs).map(key => key.slice(0, key.lastIndexOf("-"))))].sort()
+                [...new Set(Object.keys(selectedData.filteredSegs).map(key => key.slice(0, key.lastIndexOf("-"))))].sort((a, b) => {
+                    const [aFrom, aTo] = a.split("-"), [bFrom, bTo] = b.split("-");
+                    return stopOrder[aFrom] - stopOrder[bFrom] || stopOrder[aTo] - stopOrder[bTo];
+                })
             ).map((key) => ({ name: key }));
 
             resetTable();
@@ -752,6 +758,16 @@
             });
 
             grid.addEventListener("contextmenu", e => {
+                e.items.forEach(item => {
+                    if (typeof item.title === "string" && item.title.startsWith("Remove filter on ")) {
+                        const origClick = item.click;
+                        item.click = function (...args) {
+                            origClick.apply(this, args);
+                            setTimeout(hideEmptyColumns, 0);
+                        };
+                    }
+                });
+
                 if (e?.cell?.isCorner) {
                     return;
                 }
