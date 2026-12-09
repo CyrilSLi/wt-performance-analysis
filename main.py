@@ -94,6 +94,7 @@ print(f"Found and excluded {wrong_service_ids} rows with wrong day of week")
 for schedule_start in stop_times:
     stop_segs = {}
     same_stop_segs = set()
+    trip_info = {}
     stats = [{"Segments": set(), "Num Rows": 0, "Max Rows": 0, "SameStop": 0, "Min Time": float("inf"), "Max Time": float("-inf")} for _ in range(24)]
 
     for trip_and_day in tqdm(stop_times[schedule_start], desc=f"Processing schedule {schedule_start}", total=len(stop_times[schedule_start]), mininterval=0.5):
@@ -110,12 +111,16 @@ for schedule_start in stop_times:
                 hour_stats["SameStop"] += 1
                 continue # Skip segments that start and end at the same stop
 
+            info, service_day = trip_and_day         # trip_and_day = (trip_info, service_day)
             seg_hour_entry = stop_segs.setdefault(
-                segment, {}                                         # stop_from-stop_to-direction_index
+                segment, {}                          # stop_from-stop_to-direction_index
             ).setdefault(
-                trip_and_day[1], [[] for _ in range(24)]            # service_day, list of 24 lists for each hour
-            )[hour]                                                 # [3am, 4am, ..., 2am]
-            seg_hour_entry.append(f"{time_diff}_{trip_and_day[0]}") # time_diff_trip_id
+                service_day, [[] for _ in range(24)] # service_day, list of 24 lists for each hour
+            )[hour]                                  # [3am, 4am, ..., 2am]
+
+            if info not in trip_info:
+                trip_info[info] = len(trip_info)   # Assign a unique index to each trip_info
+            seg_hour_entry.append(f"{time_diff}_{trip_info[info]}")
 
             hour_stats["Segments"].add(segment)
             hour_stats["Num Rows"] += 1
@@ -133,14 +138,18 @@ for schedule_start in stop_times:
         for service_day in stop_segs[seg_key]:
             stop_segs[seg_key][service_day] = "|".join(",".join(x) for x in stop_segs[seg_key][service_day])
 
+    with open(f".cache/trip_info-{schedule_start}.txt", "w") as f:
+        f.write("\n".join(trip_info))
+
     with open(f".cache/stop_segs-{schedule_start}.json", "w") as f:
         json.dump(stop_segs, f, sort_keys=True, indent=1) # separators=(",", ":"))
 
-    for hour in stats:
-        hour["Segments"] = len(hour["Segments"])
-    print(
-        f"Wrote .cache/stop_segs-{schedule_start}.json, Stats:\n\n" +
-        f"Totals: {len(stop_segs)} segments, {sum(hour['Segments'] for hour in stats)} hour-segments, {sum(hour['Num Rows'] for hour in stats)} rows\n" +
-        f'Hour\t{"\t".join(stats[0].keys()).expandtabs(12)}\n' +
-        "\n".join(f"{((i + 3) % 24):02d}\t" + "\t".join(str(v) for v in hour.values()).expandtabs(12) for i, hour in enumerate(stats)) + "\n"
-    )
+    if len(stop_segs) > 0:
+        for hour in stats:
+            hour["Segments"] = len(hour["Segments"])
+        print(
+            f"Wrote .cache/stop_segs-{schedule_start}.json, Stats:\n\n" +
+            f"Totals: {len(stop_segs)} segments, {sum(hour['Segments'] for hour in stats)} hour-segments, {sum(hour['Num Rows'] for hour in stats)} rows\n" +
+            f'Hour\t{"\t".join(stats[0].keys()).expandtabs(12)}\n' +
+            "\n".join(f"{((i + 3) % 24):02d}\t" + "\t".join(str(v) for v in hour.values()).expandtabs(12) for i, hour in enumerate(stats)) + "\n"
+        )

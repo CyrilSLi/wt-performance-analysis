@@ -21,7 +21,8 @@ for i in glob(".cache/stop_segs-*.json"):
     schedule_obj = perf_data["schedules"].setdefault(schedule, {
         "services": ["Weekday", "Saturday", "Sunday"],
         "directions": {},
-        "stop_segs": {}
+        "trip_info": [],
+        "stop_segs": {},
     })
 
     stop_segs, stops_used = {}, set()
@@ -31,8 +32,10 @@ for i in glob(".cache/stop_segs-*.json"):
         stop_segs.setdefault(stop_from, {}).setdefault(stop_to, {})[dir_index] = {day: hours.rstrip("|") for day, hours in orig_stop_segs[seg_key].items()}
     schedule_obj["stop_segs"] = stop_segs
 
+    schedule_obj["trip_info"] = open(f".cache/trip_info-{schedule}.txt").read().splitlines()
+
     orig_directions = open(f".cache/directions-{schedule}.txt").read().splitlines()
-    schedule_obj["directions"] = [i.lstrip("1-") for i in orig_directions if i.startswith(("1-"))]
+    schedule_obj["directions"] = [i.lstrip("1-") for i in orig_directions if i.startswith(("1-"))] # Only include one copy of each direction, reconstruct others
 
     orig_stops = json.load(open(f".cache/stops-{schedule}.json"))
     print(f"{len(stops_used)}/{len(orig_stops)} stops used in schedule {schedule}")

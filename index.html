@@ -54,7 +54,7 @@
             gap: 5px;
         }
 
-        div.row {
+        div.row, #data-operations {
             display: flex;
         }
 
@@ -167,7 +167,7 @@
     <script>
         const scheduleId = 1788652800; // TODO: User-selectable schedule
 
-        const { directions, services, stop_segs } = window.perfData.schedules[scheduleId];
+        const { directions, services, trip_info, stop_segs } = window.perfData.schedules[scheduleId];
         const stops = window.perfData.stops;
 
         document.querySelectorAll("div.row > *").forEach(el => el.addEventListener("dblclick", ev => {
@@ -236,7 +236,7 @@
             const realStopId = stopId % 100000; // Remove the duplicate stop ID prefix
             const stopDirs = new Set(), stopServs = new Set();
             dirs.forEach(dir => {
-                stopDirs.add(directions[dir % directions.length]);
+                stopDirs.add(formatDir(dir));
                 stopServs.add(Math.floor(dir / directions.length));
             });
             return new L.marker([lat, lng]).bindPopup(
@@ -264,9 +264,16 @@
         [["min-day", minDay], ["max-day", maxDay]].forEach(([id, day]) => {
             const dateEl = document.getElementById(id);
             [["min", minDay], ["max", maxDay], ["value", day]].forEach(([attr, val]) => {
-                dateEl[attr] = new Date(dayOffset + val * 86400000).toISOString().slice(0, 10);
+                dateEl[attr] = offsetToDate(val)
             });
         });
+
+        function offsetToDate(offset) {
+            return new Date(dayOffset + offset * 86400000).toISOString().slice(0, 10);
+        }
+        function formatDir(dir, withService = false) {
+            return directions[dir % directions.length] + (withService ? ` (${services[Math.floor(dir / directions.length)]})` : "");
+        }
 
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
@@ -395,10 +402,10 @@
                         continue;
                     }
                     for (const timeTrip of timeTrips.split(",")) {
-                        const [time, tripId] = timeTrip.split("_");
+                        const [time, tripInfoIndex] = timeTrip.split("_");
 
-                        // TODO: filtering logic here
-                        filteredSegs.push([tripId, parseInt(day), hour, parseInt(time)]);
+                        // TODO: filter by time or tripInfoIndex if needed
+                        filteredSegs.push([parseInt(tripInfoIndex), parseInt(day), hour, parseInt(time)]);
 
                         if (verify && filteredSegs.length >= minTripCount) {
                             return true;
@@ -651,7 +658,7 @@
                     .attr("class", "direction-label")
                     .attr("x", bbox.x + bbox.width / 2)
                     .attr("text-anchor", "middle")
-                    .text(`${directions[dir % directions.length]} (${services[Math.floor(dir / directions.length)]})`);
+                    .text(formatDir(dir, true));
 
                 const labelBBox = label.node().getBBox(), gap = 10;
                 if (bbox.width > labelBBox.width + 4 * gap) {
@@ -684,10 +691,83 @@
         }
 
         function populateTable() {
+            const segsByTrip = {};
+            for (const [key, segs] of Object.entries(selectedData.filteredSegs)) {
+                const [from, to, dir] = key.split("-");
+                for (const seg of segs) {
+                    const [tripInfoIndex, day, hour, time] = seg;
+                    const [tripId, run] = trip_info[tripInfoIndex].split("_");
+                    const tripDayKey = `${tripId}-${day}`;
+                    let tripDayRow = segsByTrip[tripDayKey];
+                    if (!tripDayRow) {
+                        tripDayRow = segsByTrip[tripDayKey] = {
+                            tripId,
+                            run,
+                            direction: formatDir(dir),
+                            day: offsetToDate(day),
+                            startHour: hour,
+                            endHour: hour,
+                        };
+                    } else {
+                        tripDayRow.startHour = Math.min(tripDayRow.startHour, hour);
+                        tripDayRow.endHour = Math.max(tripDayRow.endHour, hour);
+                    }
+                    tripDayRow[`${from}-${to}`] = time;
+                }
+            }
+
+            const tripInfoKeys = ["tripId", "run", "direction", "day", "startHour", "endHour"];
+            const schema = tripInfoKeys.concat(
+                [...new Set(Object.keys(selectedData.filteredSegs).map(key => key.slice(0, key.lastIndexOf("-"))))].sort()
+            ).map((key) => ({ name: key }));
+
             const grid = canvasDatagrid({
-                parentNode: document.getElementById("table"),
+                autoResizeColumns: true,
+                data: Object.values(segsByTrip),
                 editable: false,
+                fillLastColumn: false,
+                parentNode: document.getElementById("table"),
+                schema,
+                showFilter: true,
             });
+
+            Object.keys(grid.filters).forEach(type => {
+                const origFilter = grid.filters[type];
+                grid.filters[type] = (val, filterFor) => {
+                    if (filterFor === "non-blanks") {
+                        return val !== undefined;
+                    }
+                    return origFilter(val, filterFor);
+                }
+            });
+
+            grid.addEventListener("contextmenu", e => {
+                const col = e?.cell?.header?.name;
+                if (!col) {
+                    return;
+                }
+                e.items.splice(1, 0, {
+                    title: "Filter non-blanks",
+                    click: () => setTimeout(() => grid.setFilter(col, "non-blanks"), 0)
+                });
+            });
+
+            function hideEmptyColumns() {
+                const visibleRows = grid.viewData || grid.data || [];
+                grid.schema.forEach(col => {
+                    if (col.name in tripInfoKeys) {
+                        return;
+                    }
+                    col.hidden = visibleRows.every(row => row[col.name] === undefined);
+                })
+                grid.resize();
+                grid.draw();
+            };
+            const origSetFilter = grid.setFilter.bind(grid);
+            grid.setFilter = (col, val) => {
+                origSetFilter(col, val);
+                hideEmptyColumns();
+            };
         }
 
         function exportSVG() {
