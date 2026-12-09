@@ -502,6 +502,9 @@
             selectedData = { filteredSegs: {}, longestPaths: {} };
             const svg = resetSVG();
 
+            const enlargedPane = document.querySelector("#panes > .enlarged");
+            enlargedPane?.classList.remove("enlarged");
+
             svg.append("style").text(`
                 #dag {
                     display: block;
@@ -678,6 +681,7 @@
             svg.attr("viewBox", `${bbox.x - svgMargin} ${bbox.y - svgMargin} ${bbox.width + 2 * svgMargin} ${bbox.height + 2 * svgMargin}`);
             svg.call(d3zoom);
 
+            enlargedPane?.classList.add("enlarged");
             populateTable();
 
             console.log(selectedData); // TODO: Remove this line after debugging
