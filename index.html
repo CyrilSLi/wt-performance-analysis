@@ -41,12 +41,12 @@
             margin: auto 0px;
         }
 
-        header, fieldset {
+        header, fieldset, #data-operations {
             display: flex;
             white-space: nowrap;
         }
 
-        body, header, #data-operations, div.row {
+        body, header, #data-operations, #panes {
             gap: 10px;
         }
 
@@ -54,22 +54,33 @@
             gap: 5px;
         }
 
-        div.row, #data-operations {
-            display: flex;
-        }
-
-        div.row, div.row > * {
+        #panes {
             flex: 1;
+            display: grid;
+            grid-template: repeat(2, minmax(0px, 1fr)) / repeat(2, minmax(0px, 1fr));
             min-height: 0px;
-            min-width: 0px;
         }
 
-        div.row > * {
+        #panes:has(> .enlarged) {
+            grid-template: minmax(0px, 1fr) / minmax(0px, 1fr);
+        }
+
+        #panes:has(> .enlarged) > *:not(.enlarged) {
+            display: none;
+        }
+
+        #panes > * {
+            width: 100%;
+            height: 100%;
+            min-width: 0px;
+            min-height: 0px;
+            max-width: 100%;
+            max-height: 100%;
             background-color: white;
             border: 2px solid black;
         }
 
-        div.row > *:empty::before {
+        #panes > *:empty::before {
             display: flex;
             height: 100%;
             align-items: center;
@@ -109,28 +120,6 @@
         button {
             cursor: pointer;
         }
-
-        div.row > *.enlarged {
-            z-index: 9999;
-            border: 6px solid black;
-            border-radius: 6px;
-        }
-
-        #map.enlarged {
-            transform: translate(50%, calc(50% + 5px)) scale(2);
-        }
-
-        #dag.enlarged {
-            transform: translate(-50%, calc(50% + 5px)) scale(2);
-        }
-
-        #chart.enlarged {
-            transform: translate(50%, calc(-50% - 5px)) scale(2);
-        }
-
-        #table.enlarged {
-            transform: translate(-50%, calc(-50% - 5px)) scale(2);
-        }
     </style>
 </head>
 <body>
@@ -156,11 +145,9 @@
         <label for="max-day">to</label>
         <input type="date" id="max-day" min="2017-01-01" max="2044-05-18">
     </fieldset>
-    <div class="row">
+    <div id="panes">
         <div id="map"></div>
         <svg id="dag" preserveAspectRatio="xMidYMid meet"></svg>
-    </div>
-    <div class="row">
         <div id="chart"></div>
         <div id="table"></div>
     </div>
@@ -170,20 +157,24 @@
         const { directions, services, trip_info, stop_segs } = window.perfData.schedules[scheduleId];
         const stops = window.perfData.stops;
 
-        document.querySelectorAll("div.row > *").forEach(el => el.addEventListener("dblclick", ev => {
+        document.querySelectorAll("#panes > *").forEach(el => el.addEventListener("dblclick", ev => {
             ev.preventDefault();
             ev.stopImmediatePropagation();
             const wasEnlarged = el.classList.contains("enlarged");
-            document.querySelectorAll("div.row > *").forEach(e => e.classList.remove("enlarged"));
+            document.querySelectorAll("#panes > *").forEach(e => e.classList.remove("enlarged"));
             if (!wasEnlarged) {
                 el.classList.add("enlarged");
             }
         }));
 
+        new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
+        new ResizeObserver(() => grid?.resize() && grid?.draw()).observe(document.getElementById("table"));
+
         const map = L.map("map", {
             fadeAnimation: false,
             markerZoomAnimation: false,
         });
+
         if (localStorage.getItem("mapState")) {
             const { center, zoom } = JSON.parse(localStorage.getItem("mapState"));
             map.setView(center, zoom);
@@ -738,9 +729,13 @@
                 editable: false,
                 fillLastColumn: false,
                 parentNode: document.getElementById("table"),
+                saveAppearance: false,
                 schema,
+                showClearSettingsOption: false,
                 showFilter: true,
             });
+            grid.style.width = "100%";
+            grid.style.height = "100%";
 
             Object.keys(grid.filters).forEach(type => {
                 const origFilter = grid.filters[type];
@@ -753,6 +748,9 @@
             });
 
             grid.addEventListener("contextmenu", e => {
+                if (e?.cell?.isCorner) {
+                    return;
+                }
                 const col = e?.cell?.header?.name;
                 if (!col || tripInfoKeys.includes(col)) {
                     return;
