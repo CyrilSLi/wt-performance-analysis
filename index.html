@@ -259,8 +259,8 @@
             });
         });
 
-        function offsetToDate(offset) {
-            return new Date(dayOffset + offset * 86400000).toISOString().slice(0, 10);
+        function offsetToDate(offset, hyphens = true) {
+            return new Date(dayOffset + offset * 86400000).toISOString().slice(0, 10).replaceAll("-", hyphens ? "-" : "");
         }
         function formatDir(dir, withService = false) {
             return directions[dir % directions.length] + (withService ? ` (${services[Math.floor(dir / directions.length)]})` : "");
@@ -711,7 +711,7 @@
                             trip,
                             run,
                             direction: formatDir(dir),
-                            day: offsetToDate(day),
+                            day: offsetToDate(day, false),
                             "start\nhour": hour,
                             "end\nhour": hour,
                         };
@@ -779,7 +779,7 @@
             });
             grid.style.width = "100%";
             grid.style.height = "100%";
-            // grid.frozenColumn = 2;
+            grid.frozenColumn = 3;
 
             grid.addEventListener("rendertext", function (e) {
                 const cell = e.cell;
@@ -845,6 +845,15 @@
             });
 
             grid.addEventListener("contextmenu", e => {
+                const isFrozen = grid.frozenColumn === 3;
+                e.items.push({
+                    title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
+                    click: () => {
+                        grid.frozenColumn = isFrozen ? 0 : 3;
+                        grid.draw();
+                    }
+                });
+        
                 if (e?.cell?.isCorner) {
                     return;
                 }
