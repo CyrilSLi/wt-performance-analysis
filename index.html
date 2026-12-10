@@ -762,6 +762,16 @@
                 return schemaEntry;
             });
 
+            if (Object.keys(selectedData.filteredSegs).length === 1) {
+                schema.forEach(col => {
+                    if (col.name === "start\nhour") {
+                        col.title = "hour";
+                    } else if (col.name === "end\nhour") {
+                        col.hidden = true;
+                    }
+                });
+            }
+
             resetTable();
             grid = canvasDatagrid({
                 allowColumnReordering: false,
@@ -786,11 +796,12 @@
                 if (!cell?.isColumnHeader) {
                     return;
                 }
-                cell.text.lines = e.cell.header.name.split("\n").map(line => ({
+                const headerText = e.cell.header.title || e.cell.header.name;
+                cell.text.lines = headerText.split("\n").map(line => ({
                     value: line,
                     width: grid.ctx.measureText(line).width
                 }));
-                if (cell.header.name.includes("\n")) {
+                if (headerText.includes("\n")) {
                     cell.verticalAlignment = "top"; // Hack to support two-line column headers
                 }
             });
