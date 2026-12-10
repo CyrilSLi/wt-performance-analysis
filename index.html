@@ -723,11 +723,34 @@
                 }
             }
 
+            for (const tripDayRow of Object.values(segsByTrip)) {
+                const nextStop = {};
+                for (const key in tripDayRow) {
+                    const sep = key.indexOf("\n");
+                    if (sep !== -1) {
+                        nextStop[key.slice(0, sep)] = [key.slice(sep + 1), tripDayRow[key]];
+                    }
+                }
+                let currStop = firstStopId, totalTime = 0;
+                while (currStop !== secondStopId) {
+                    const next = nextStop[currStop];
+                    if (!next) {
+                        break;
+                    }
+                    totalTime += next[1];
+                    currStop = next[0];
+                }
+                if (currStop === secondStopId) {
+                    tripDayRow["total\ntime"] = totalTime;
+                }
+            }
+
             const tripInfoKeys = ["trip", "day", "run", "direction", "start\nhour", "end\nhour"];
+            const nonSegKeys = [...tripInfoKeys, "total\ntime"];
             const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]).reverse());
             const stopSegTooltips = {};
 
-            const schema = tripInfoKeys.concat(
+            const schema = nonSegKeys.concat(
                 [...new Set(Object.keys(selectedData.filteredSegs).map(key => {
                     const [from, to, dir] = key.split("-");
                     stopSegTooltips[`${from}\n${to}`] = `${from} ${stops[from][0]}\n${to} ${stops[to][0]}`;
@@ -762,11 +785,11 @@
                 return schemaEntry;
             });
 
-            if (Object.keys(schema).length - tripInfoKeys.length === 1) { // Only one segment column, starthour === endhour
+            if (Object.keys(schema).length - nonSegKeys.length === 1) { // Only one segment column, starthour === endhour
                 schema.forEach(col => {
                     if (col.name === "start\nhour") {
                         col.title = "hour";
-                    } else if (col.name === "end\nhour") {
+                    } else if (["end\nhour", "total\ntime"].includes(col.name)) {
                         col.hidden = true;
                     }
                 });
@@ -819,7 +842,7 @@
             grid.schema = schema; // Setting schema binds the filter functions
 
             // Better fitColumnToValues() with multi-line column header support
-            grid.ctx.font = grid.style.headerFont = grid.style.cellFont = "16px Arial, Liberation Sans, sans-serif";
+            grid.ctx.font = grid.style.headerFont = grid.style.cellFont = '16px Arial, "Liberation Sans", sans-serif';
             const headerPadding = (
                 grid.style.columnHeaderOrderByArrowMarginLeft +
                 grid.style.columnHeaderOrderByArrowWidth +
@@ -891,7 +914,7 @@
 
                 let changed = false;
                 grid.schema.forEach(col => {
-                    if (tripInfoKeys.includes(col.name)) {
+                    if (nonSegKeys.includes(col.name)) {
                         return;
                     }
                     const shouldHide = visibleRows.every(row => row[col.name] === undefined);
