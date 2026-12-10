@@ -733,7 +733,7 @@
                     stopSegTooltips[`${from}\n${to}`] = `${from} ${stops[from][0]}\n${to} ${stops[to][0]}`;
                     return `${from}\n${to}`;
                 }))].sort((a, b) => {
-                    const [aFrom, aTo] = a.split("-"), [bFrom, bTo] = b.split("-");
+                    const [aFrom, aTo] = a.split("\n"), [bFrom, bTo] = b.split("\n");
                     return stopOrder[aFrom] - stopOrder[bFrom] || stopOrder[aTo] - stopOrder[bTo];
                 })
             ).map((key) => ({ name: key, type: ["day", "run", "direction"].includes(key) ? "string" : "number" }));
