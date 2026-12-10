@@ -816,16 +816,21 @@
 
             grid.addEventListener("rendertext", function (e) {
                 const cell = e.cell;
-                if (!cell?.isColumnHeader) {
-                    return;
-                }
-                const headerText = e.cell.header.title || e.cell.header.name;
-                cell.text.lines = headerText.split("\n").map(line => ({
-                    value: line,
-                    width: grid.ctx.measureText(line).width
-                }));
-                if (headerText.includes("\n")) {
-                    cell.verticalAlignment = "top"; // Hack to support two-line column headers
+                if (cell.isColumnHeader) {
+                    const headerText = e.cell.header.title || e.cell.header.name;
+                    cell.text.lines = headerText.split("\n").map(line => ({
+                        value: line,
+                        width: grid.ctx.measureText(line).width
+                    }));
+                    if (headerText.includes("\n")) {
+                        cell.verticalAlignment = "top"; // Hack to support two-line column headers
+                    }
+                } else if (cell.value != null) {
+                    const value = String(cell.value).trim();
+                    cell.text.lines = [{ // Hack to prevent trailing whitespace from being added to numbers
+                        value,
+                        width: grid.ctx.measureText(value).width
+                    }];
                 }
             });
 
