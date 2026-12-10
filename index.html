@@ -51,6 +51,7 @@
         }
 
         fieldset {
+            flex-wrap: wrap;
             gap: 5px;
         }
 
@@ -889,6 +890,7 @@
                     title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
                     click: () => {
                         grid.frozenColumn = isFrozen ? 0 : 3;
+                        grid.resize();
                         grid.draw();
                     }
                 });
