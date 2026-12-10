@@ -703,35 +703,35 @@
                 const [from, to, dir] = key.split("-");
                 for (const seg of segs) {
                     const [tripInfoIndex, day, hour, time] = seg;
-                    const [tripId, run] = trip_info[tripInfoIndex].split("_");
-                    const tripDayKey = `${tripId}-${day}`;
+                    const [trip, run] = trip_info[tripInfoIndex].split("_");
+                    const tripDayKey = `${trip}-${day}`;
                     let tripDayRow = segsByTrip[tripDayKey];
                     if (!tripDayRow) {
                         tripDayRow = segsByTrip[tripDayKey] = {
-                            tripId,
+                            trip,
                             run,
                             direction: formatDir(dir),
                             day: offsetToDate(day),
-                            startHour: hour,
-                            endHour: hour,
+                            "start\nhour": hour,
+                            "end\nhour": hour,
                         };
                     } else {
-                        tripDayRow.startHour = Math.min(tripDayRow.startHour, hour);
-                        tripDayRow.endHour = Math.max(tripDayRow.endHour, hour);
+                        tripDayRow["start\nhour"] = Math.min(tripDayRow["start\nhour"], hour);
+                        tripDayRow["end\nhour"] = Math.max(tripDayRow["end\nhour"], hour);
                     }
-                    tripDayRow[`${from}-${to}`] = time;
+                    tripDayRow[`${from}\n${to}`] = time;
                 }
             }
 
-            const tripInfoKeys = ["tripId", "day", "run", "direction", "startHour", "endHour"];
+            const tripInfoKeys = ["trip", "day", "run", "direction", "start\nhour", "end\nhour"];
             const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]).reverse());
             const stopSegTooltips = {};
 
             const schema = tripInfoKeys.concat(
                 [...new Set(Object.keys(selectedData.filteredSegs).map(key => {
                     const [from, to, dir] = key.split("-");
-                    stopSegTooltips[`${from}-${to}`] = `${from} ${stops[from][0]}\n${to} ${stops[to][0]}`;
-                    return `${from}-${to}`;
+                    stopSegTooltips[`${from}\n${to}`] = `${from} ${stops[from][0]}\n${to} ${stops[to][0]}`;
+                    return `${from}\n${to}`;
                 }))].sort((a, b) => {
                     const [aFrom, aTo] = a.split("-"), [bFrom, bTo] = b.split("-");
                     return stopOrder[aFrom] - stopOrder[bFrom] || stopOrder[aTo] - stopOrder[bTo];
@@ -743,15 +743,33 @@
                 allowColumnReordering: false,
                 data: Object.values(segsByTrip),
                 editable: false,
+                ellipsisText: "",
                 fillLastColumn: false,
                 parentNode: document.getElementById("table"),
                 saveAppearance: false,
                 showClearSettingsOption: false,
                 showFilter: true,
+                style: {
+                    columnHeaderCellHeight: 46
+                }
             });
             grid.style.width = "100%";
             grid.style.height = "100%";
             // grid.frozenColumn = 2;
+
+            grid.addEventListener("rendertext", function (e) {
+                const cell = e.cell;
+                if (!cell?.isColumnHeader) {
+                    return;
+                }
+                cell.text.lines = e.cell.header.name.split("\n").map(line => ({
+                    value: line,
+                    width: grid.ctx.measureText(line).width
+                }));
+                if (cell.header.name.includes("\n")) {
+                    cell.verticalAlignment = "top"; // Hack to support two-line column headers
+                }
+            });
 
             Object.keys(grid.filters).forEach(type => {
                 const origFilter = grid.filters[type];
@@ -764,8 +782,28 @@
             });
     
             grid.schema = schema; // Setting schema binds the filter functions
-            grid.schema.forEach(col => {
-                grid.fitColumnToValues(col.name);
+
+            // Better fitColumnToValues() with multi-line column header support
+            grid.fitColumnToValues(); // Set font size for code below
+            const headerPadding = (
+                grid.style.columnHeaderOrderByArrowMarginLeft +
+                grid.style.columnHeaderOrderByArrowWidth +
+                grid.style.columnHeaderOrderByArrowMarginRight
+            )
+            const columnWidths = Object.fromEntries(schema.map(col => [
+                col.name, Math.max(...col.name.split("\n").map(seg => grid.ctx.measureText(seg).width)) + headerPadding
+            ]));
+            for (const row of grid.data) {
+                for (const [colName, col] of Object.entries(row)) {
+                    columnWidths[colName] = Math.max(
+                        columnWidths[colName],
+                        grid.ctx.measureText(col == null ? "" : col).width
+                    );
+                }
+            }
+            const cellPadding = grid.style.cellPaddingLeft + grid.style.cellPaddingRight;
+            grid.schema.forEach((col, index) => {
+                grid.setColumnWidth(index, columnWidths[col.name] + cellPadding);
             });
 
             grid.addEventListener("mousemove", e => {
