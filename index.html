@@ -808,12 +808,12 @@
             grid.schema = schema; // Setting schema binds the filter functions
 
             // Better fitColumnToValues() with multi-line column header support
-            grid.fitColumnToValues(); // Set font size for code below
+            grid.ctx.font = grid.style.headerFont = grid.style.cellFont = "16px Arial, Liberation Sans, sans-serif";
             const headerPadding = (
                 grid.style.columnHeaderOrderByArrowMarginLeft +
                 grid.style.columnHeaderOrderByArrowWidth +
                 grid.style.columnHeaderOrderByArrowMarginRight
-            )
+            );
             const columnWidths = Object.fromEntries(schema.map(col => [
                 col.name, Math.max(...col.name.split("\n").map(seg => grid.ctx.measureText(seg).width)) + headerPadding
             ]));
