@@ -762,7 +762,7 @@
                 return schemaEntry;
             });
 
-            if (Object.keys(selectedData.filteredSegs).length === 1) {
+            if (Object.keys(schema).length - tripInfoKeys.length === 1) { // Only one segment column, starthour === endhour
                 schema.forEach(col => {
                     if (col.name === "start\nhour") {
                         col.title = "hour";
