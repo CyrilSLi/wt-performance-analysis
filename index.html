@@ -685,7 +685,11 @@
             svg.call(d3zoom);
 
             enlargedPane?.classList.add("enlarged");
-            populateTable();
+            if (selectedData.allSortedStops.length > 0) { // Do not populate an empty table
+                populateTable();
+            } else {
+                resetTable();
+            }
 
             console.log(selectedData); // TODO: Remove this line after debugging
         }
