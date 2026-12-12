@@ -749,7 +749,8 @@
             const tripInfoKeys = ["trip", "day", "run", "direction", "start\nhour", "end\nhour"];
             const nonSegKeys = [...tripInfoKeys, "total\ntime"];
             const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]).reverse());
-            const stopSegTooltips = {};
+            const stopSegTooltips = { "total\ntime": `${firstStopId} ${stops[firstStopId][0]}\n${secondStopId} ${stops[secondStopId][0]}` };
+            let uniqueCounts = {};
 
             const schema = nonSegKeys.concat(
                 [...new Set(Object.keys(selectedData.filteredSegs).map(key => {
@@ -808,24 +809,40 @@
                 showClearSettingsOption: false,
                 showFilter: true,
                 style: {
-                    columnHeaderCellHeight: 46
+                    columnHeaderCellHeight: 66
                 }
             });
             grid.style.width = "100%";
             grid.style.height = "100%";
             grid.frozenColumn = 3;
 
+            grid.addEventListener('formatcellvalue', (e) => {
+                if (e.header.name === 'cornerCell') {
+                    e.value = 'My label';
+                }
+            });
+            grid.addEventListener('formattext', (e) => {
+                if (e.cell.isCorner) e.cell.formattedValue = 'Key\n\nUniq.';
+            });
+
             grid.addEventListener("rendertext", function (e) {
                 const cell = e.cell;
-                if (cell.isColumnHeader) {
-                    const headerText = e.cell.header.title || e.cell.header.name;
-                    cell.text.lines = headerText.split("\n").map(line => ({
+                if (cell.isColumnHeader || cell.isCorner) {
+                    let text;
+                    if (cell.isColumnHeader) {
+                        text = e.cell.header.title || e.cell.header.name;
+                        text = `${text}${text.includes("\n") ? "" : "\n"}\n${uniqueCounts[cell.header.name]}`;
+                    } else {
+                        text = "Key\n\nUniq.daiu7dyaw7iudhaidhwaiudhawidhuaiudhaiudh";
+                        cell.value = text;
+                        cell.fontHeight = 16;
+                    }
+                    cell.text.lines = text.split("\n").map(line => ({
                         value: line,
                         width: grid.ctx.measureText(line).width
                     }));
-                    if (headerText.includes("\n")) {
-                        cell.verticalAlignment = "top"; // Hack to support two-line column headers
-                    }
+                    cell.verticalAlignment = "top";
+
                 } else if (cell.value != null) {
                     const value = String(cell.value).trim();
                     cell.text.lines = [{ // Hack to prevent trailing whitespace from being added to numbers
@@ -871,12 +888,9 @@
             });
 
             grid.addEventListener("mousemove", e => {
-                if (
-                    e?.cell?.isColumnHeader &&
-                    stopSegTooltips.hasOwnProperty(e?.cell?.header?.name) &&
-                    grid.dragMode === "cell"
-                ) {
-                    grid.title = stopSegTooltips[e.cell.header.name];
+                if (e?.cell?.isColumnHeader && grid.dragMode === "cell") {
+                    const uniqueCount = uniqueCounts[e.cell.header.name];
+                    grid.title = `${stopSegTooltips[e.cell.header.name] || ""}\n${uniqueCount} unique value${uniqueCount === 1 ? "" : "s"}`;
                     grid.style.cursor = "help";
                 } else {
                     grid.removeAttribute("title");
@@ -917,6 +931,16 @@
                 const visibleRows = grid.viewData || [];
                 if (visibleRows.length === 0) {
                     return;
+                }
+
+                uniqueCounts = {};
+                for (let col = 0; col < grid.schema.length; col++) {
+                    const key = grid.schema[col].name;
+                    const values = new Set([undefined]);
+                    for (let row = 0; row < visibleRows.length; row++) {
+                        values.add(visibleRows[row][key]);
+                    }
+                    uniqueCounts[key] = values.size - 1; // Exclude undefined
                 }
 
                 let changed = false;
