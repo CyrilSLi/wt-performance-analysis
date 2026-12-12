@@ -750,6 +750,7 @@
             const nonSegKeys = [...tripInfoKeys, "total\ntime"];
             const stopOrder = Object.fromEntries(selectedData.allSortedStops.map((stopId, index) => [stopId, index]).reverse());
             const stopSegTooltips = { "total\ntime": `${firstStopId} ${stops[firstStopId][0]}\n${secondStopId} ${stops[secondStopId][0]}` };
+            const tableFont = '16px Arial, "Liberation Sans", sans-serif';
             let uniqueCounts = {};
 
             const schema = nonSegKeys.concat(
@@ -828,6 +829,7 @@
                         cell.fontHeight = 16;
                         cell.calculatedLineHeight = 19;
                         cell.paddingLeft = 5;
+                        e.ctx.font = tableFont;
                         e.ctx.fillStyle = "black";
                     }
                     cell.text.lines = text.split("\n").map(line => ({
@@ -858,7 +860,7 @@
             grid.schema = schema; // Setting schema binds the filter functions
 
             // Better fitColumnToValues() with multi-line column header support
-            grid.ctx.font = grid.style.headerFont = grid.style.cellFont = '16px Arial, "Liberation Sans", sans-serif';
+            grid.ctx.font = grid.style.headerFont = grid.style.cellFont = tableFont;
             const headerPadding = (
                 grid.style.columnHeaderOrderByArrowMarginLeft +
                 grid.style.columnHeaderOrderByArrowWidth +
