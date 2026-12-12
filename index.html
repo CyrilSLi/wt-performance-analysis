@@ -813,8 +813,7 @@
                     columnHeaderCellHeight: 66
                 }
             });
-            grid.style.width = "100%";
-            grid.style.height = "100%";
+            grid.style.width = grid.style.height = "100%";
             grid.frozenColumn = 3;
 
             grid.addEventListener("rendertext", function (e) {
@@ -825,7 +824,7 @@
                         text = e.cell.header.title || e.cell.header.name;
                         text = `${text}${text.includes("\n") ? "" : "\n"}\n${uniqueCounts[cell.header.name]}`;
                     } else {
-                        text = "Key\n\nUniq.";
+                        text = "Key\n\nUniq";
                         cell.fontHeight = 16;
                         cell.calculatedLineHeight = 19;
                         cell.paddingLeft = 5;
@@ -854,7 +853,7 @@
                         return val !== undefined;
                     }
                     return origFilter(val, filterFor);
-                }
+                };
             });
     
             grid.schema = schema; // Setting schema binds the filter functions
