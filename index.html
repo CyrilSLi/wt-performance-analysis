@@ -215,14 +215,6 @@
         const selectedStops = markerClusterGroup().addTo(map);
         let firstStopMarker, secondStopMarker;
 
-        /* const WTIcon = L.icon({
-            iconUrl: "data:image/png;base64,[...]",
-            iconSize: [20, 20],
-            shadowSize: [0, 0],
-            iconAnchor: [10, 10],
-            shadowAnchor: [0, 0],
-            popupAnchor: [0, -10]
-        }) */
         function stopMarker(stopId, fnName = null, dirs = []) {
             const [stopName, lat, lng] = stops[stopId];
             const realStopId = stopId % 100000; // Remove the duplicate stop ID prefix
@@ -263,8 +255,13 @@
         function offsetToDate(offset, hyphens = true) {
             return new Date(dayOffset + offset * 86400000).toISOString().slice(0, 10).replaceAll("-", hyphens ? "-" : "");
         }
+
         function formatDir(dir, withService = false) {
             return directions[dir % directions.length] + (withService ? ` (${services[Math.floor(dir / directions.length)]})` : "");
+        }
+
+        function pluralize(count, singular, plural = null) {
+            return `${count} ${count === 1 ? singular : (plural || singular + "s")}`;
         }
 
         let firstStopId, secondStopId;
@@ -888,7 +885,7 @@
             grid.addEventListener("mousemove", e => {
                 if (e?.cell?.isColumnHeader && grid.dragMode === "cell") {
                     const uniqueCount = uniqueCounts[e.cell.header.name];
-                    grid.title = `${stopSegTooltips[e.cell.header.name] || ""}\n${uniqueCount} unique value${uniqueCount === 1 ? "" : "s"}`;
+                    grid.title = `${stopSegTooltips[e.cell.header.name] || ""}\n${pluralize(uniqueCount, "unique value")}`;
                     grid.style.cursor = "help";
                 } else {
                     grid.removeAttribute("title");
@@ -898,15 +895,20 @@
 
             grid.addEventListener("contextmenu", e => {
                 const isFrozen = grid.frozenColumn === 3;
-                e.items.push({
-                    title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
-                    click: () => {
-                        grid.frozenColumn = isFrozen ? 0 : 3;
-                        grid.resize();
-                        grid.draw();
-                    }
-                });
-        
+                const selRows = Math.min(grid.viewData.length, Math.max(0, grid.selectionBounds.right + 1 - grid.selectionBounds.left));
+                const selCols = Math.min(grid.visibleSchema.length, Math.max(0, grid.selectionBounds.bottom + 1 - grid.selectionBounds.top));
+                e.items.push(...[
+                    {
+                        title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
+                        click: () => {
+                            grid.frozenColumn = isFrozen ? 0 : 3;
+                            grid.resize();
+                            grid.draw();
+                        }
+                    },
+                    { title: `${pluralize(selRows, "row")} x ${pluralize(selCols, "column")} selected` }
+                ]);
+
                 if (e?.cell?.isCorner) {
                     return;
                 }
