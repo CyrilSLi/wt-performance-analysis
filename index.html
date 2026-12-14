@@ -613,7 +613,11 @@
                         curve: d3.curveBasis,
                         arrowhead: "vee",
                         label: edgeStats.join(" "),
-                        tooltip: `${from}-${to}\n${edgeStats[0]} data rows\n${edgeStats[1]} unique trips\n${edgeStats[2]} unique days\n${edgeStats[3]} hours covered\n${edgeStats[4]} median time`,
+                        tooltip: (
+                            `${from}-${to}\n` +
+                            ["data row", "unique trip", "unique day", "covered hour"].map((label, i) => pluralize(edgeStats[i], label)).join("\n") +
+                            `\n${edgeStats[4]} median time`
+                        ),
                         style: `stroke: ${edgeColorScale(medianTimes[key])};`
                     });
                 }
