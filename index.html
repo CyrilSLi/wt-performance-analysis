@@ -94,8 +94,11 @@
             font-size: 24px;
         }
 
-        button, input {
+        p, a, label, button, input {
             font-size: 16px;
+        }
+
+        button, input {
             background-color: #eee;
             border: 1px solid black;
             border-radius: 5px;
@@ -121,6 +124,20 @@
         button {
             cursor: pointer;
         }
+
+        a {
+            color: blue;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        #processing.hidden, #view-source {
+            display: none;
+        }
+        
+        #processing.hidden + #view-source {
+            display: block;
+        }
     </style>
 </head>
 <body>
@@ -131,7 +148,8 @@
             <button id="export-svg">Export SVG</button>
             <button id="cycle-chart">Cycle Chart</button>
         </span>
-        <p id="processing">Processing...</p>
+        <p id="processing" class="hidden">Processing...</p>
+        <a id="view-source" href="https://github.com/CyrilSLi/wt-performance-analysis" target="_blank" rel="noopener noreferrer">View Source</a>
     </header>
     <fieldset>
         <button id="reset-filters">Reset Filters</button>
@@ -322,9 +340,9 @@
             selectedStops.clearLayers();
             allStops.addTo(map);
 
-            ["reset", "data-operations", "processing"].forEach(id => {
-                document.getElementById(id).style.visibility = "hidden";
-            });
+            document.getElementById("reset").style.visibility = "hidden";
+            document.getElementById("data-operations").style.visibility = "hidden";
+            document.getElementById("processing").classList.add("hidden");
 
             resetSVG();
             resetTable();
@@ -408,7 +426,7 @@
         }
 
         function selectSecondStop(stopId) { // filter takes stop_segs[from][to][dir] and returns true if the segment should be included
-            document.getElementById("processing").style.visibility = "visible";
+            document.getElementById("processing").classList.remove("hidden");
             console.log(`Selecting second stop ${stopId}...`);
             requestAnimationFrame(() => requestAnimationFrame(() => {
 
@@ -479,7 +497,7 @@
             url.searchParams.set("secondStop", secondStopId);
             window.history.replaceState({}, "", url);
 
-            document.getElementById("processing").style.visibility = "hidden";
+            document.getElementById("processing").classList.add("hidden");
             document.getElementById("data-operations").style.visibility = "visible";
             }));
         }
