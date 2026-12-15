@@ -282,6 +282,10 @@
             return `${count} ${count === 1 ? singular : (plural || singular + "s")}`;
         }
 
+        function pushSearchState(url) {
+            history.pushState({ query: url.search }, "", url);
+        }
+
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
         let grid;
@@ -327,7 +331,7 @@
             if (resetURL) {
                 const url = new URL(window.location.href);
                 url.search = "";
-                window.history.replaceState({}, "", url);
+                pushSearchState(url);
             }
 
             firstStopMarker?.remove();
@@ -425,18 +429,25 @@
             return verify ? false : filteredSegs; // Verify failed if early return did not happen
         }
 
-        function selectSecondStop(stopId) { // filter takes stop_segs[from][to][dir] and returns true if the segment should be included
+        function selectSecondStop(stopId, userInitiated = true) { // filter takes stop_segs[from][to][dir] and returns true if the segment should be included
             document.getElementById("processing").classList.remove("hidden");
-            console.log(`Selecting second stop ${stopId}...`);
-            requestAnimationFrame(() => requestAnimationFrame(() => {
 
             secondStopId = stopId.toString();
             selectedStops.clearLayers();
             secondStopMarker?.remove();
             secondStopMarker = stopMarker(secondStopId).addTo(map);
             secondStopMarker._icon.style.filter = "hue-rotate(140deg)"; // Change color to red
-            paths = {};
 
+            const url = new URL(window.location.href);
+            url.searchParams.set("firstStop", firstStopId);
+            url.searchParams.set("secondStop", secondStopId);
+            if (userInitiated) {
+                pushSearchState(url);
+            }
+
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+
+            paths = {};
             for (const dir of secondStops[secondStopId]) { // DFS to find all {dir: [[stop1, stop2], ...]} segments from firstStopId to secondStopId
                 const canReachSecondStop = new Set([secondStopId]);
                 const stack = [secondStopId];
@@ -492,11 +503,6 @@
 
             renderDAG();
 
-            const url = new URL(window.location.href);
-            url.searchParams.set("firstStop", firstStopId);
-            url.searchParams.set("secondStop", secondStopId);
-            window.history.replaceState({}, "", url);
-
             document.getElementById("processing").classList.add("hidden");
             document.getElementById("data-operations").style.visibility = "visible";
             }));
@@ -514,7 +520,6 @@
         });
 
         function renderDAG() { // Side effect: sets selectedData
-            console.log("Rendering DAG...");
             selectedData = { filteredSegs: {}, longestPaths: {}, allSortedStops: [] };
             const svg = resetSVG();
 
@@ -709,8 +714,6 @@
             } else {
                 resetTable();
             }
-
-            console.log(selectedData); // TODO: Remove this line after debugging
         }
 
         function resetTable() {
@@ -1032,14 +1035,30 @@
         }
         document.getElementById("export-svg").addEventListener("click", exportSVG);
 
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has("firstStop") && urlParams.has("secondStop")) {
-            const firstStop = urlParams.get("firstStop"), secondStop = urlParams.get("secondStop");
-            if (stops.hasOwnProperty(firstStop) && stops.hasOwnProperty(secondStop)) {
-                selectFirstStop(firstStop);
-                selectSecondStop(secondStop);
+        function processQueryParams(query) {
+            const urlParams = new URLSearchParams(query);
+            if (urlParams.has("firstStop") && urlParams.has("secondStop")) {
+                const firstStop = urlParams.get("firstStop"), secondStop = urlParams.get("secondStop");
+                if (stops.hasOwnProperty(firstStop) && stops.hasOwnProperty(secondStop)) {
+                    map.fitBounds([
+                        [stops[firstStop][1], stops[firstStop][2]],
+                        [stops[secondStop][1], stops[secondStop][2]]
+                    ], { // Default marker: 25px tall, 41px wide, anchor: [12, 41], add 10px margin
+                        paddingTopLeft: [22, 51],
+                        paddingBottomRight: [23, 10],
+                        animate: false
+                    });
+                    selectFirstStop(firstStop);
+                    selectSecondStop(secondStop, false);
+                    return;
+                }
             }
+            resetMap(false);
         }
+        processQueryParams(window.location.search);
+
+        window.history.replaceState({ query: window.location.search }, "", null);
+        window.addEventListener("popstate", e => processQueryParams(e.state?.query));
     </script>
 </body>
 </html>
