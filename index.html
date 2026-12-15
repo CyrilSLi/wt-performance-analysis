@@ -352,7 +352,6 @@
             resetTable();
         }
         document.getElementById("reset").addEventListener("click", () => resetMap());
-        resetMap(false);
 
         function selectFirstStop(stopId) {
             map.removeLayer(allStops);
@@ -443,6 +442,15 @@
             url.searchParams.set("secondStop", secondStopId);
             if (userInitiated) {
                 pushSearchState(url);
+            } else { // State transition, fit map to bounds so stops are visible
+                map.fitBounds([
+                    [stops[firstStopId][1], stops[firstStopId][2]],
+                    [stops[secondStopId][1], stops[secondStopId][2]]
+                ], { // Default marker: 25px tall, 41px wide, anchor: [12, 41], add 10px margin
+                    paddingTopLeft: [22, 51],
+                    paddingBottomRight: [23, 10],
+                    animate: false
+                });
             }
 
             requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -923,7 +931,8 @@
                 const isFrozen = grid.frozenColumn === 3;
                 const selRows = Math.min(grid.visibleSchema.length, Math.max(0, grid.selectionBounds.right + 1 - grid.selectionBounds.left));
                 const selCols = Math.min(grid.viewData.length, Math.max(0, grid.selectionBounds.bottom + 1 - grid.selectionBounds.top));
-                e.items.push(...[
+
+                e.items.push(
                     {
                         title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
                         click: () => {
@@ -931,21 +940,32 @@
                             grid.resize();
                             grid.draw();
                         }
-                    },
-                    { title: `${pluralize(selRows, "row")} x ${pluralize(selCols, "column")} selected` }
-                ]);
+                    }
+                );
 
-                if (e?.cell?.isCorner) {
+                const col = e.cell?.header?.name;
+                if (e.cell?.isCorner || !col) {
                     return;
                 }
-                const col = e?.cell?.header?.name;
-                if (!col || tripInfoKeys.includes(col)) {
-                    return;
+
+                if (!tripInfoKeys.includes(col)) {
+                    e.items.splice(1, 0, {
+                        title: `Filter non-blanks in ${col}`,
+                        click: () => setTimeout(() => grid.setFilter(col, "non-blanks"), 0)
+                    });
                 }
-                e.items.splice(1, 0, {
-                    title: `Filter non-blanks in ${col}`,
-                    click: () => setTimeout(() => grid.setFilter(col, "non-blanks"), 0)
-                });
+                if (!nonSegKeys.includes(col)) {
+                    e.items.push({
+                        title: `View data for only ${col}`,
+                        click: () => {
+                            const [from, to] = col.split("\n");
+                            resetMap(false);
+                            selectFirstStop(from);
+                            selectSecondStop(to);
+                        }
+                    });
+                }
+                e.items.push({ title: `${pluralize(selRows, "row")} x ${pluralize(selCols, "column")} selected` });
             });
 
             let prevViewData = null;
@@ -1036,24 +1056,15 @@
         document.getElementById("export-svg").addEventListener("click", exportSVG);
 
         function processQueryParams(query) {
+            resetMap(false);
             const urlParams = new URLSearchParams(query);
             if (urlParams.has("firstStop") && urlParams.has("secondStop")) {
                 const firstStop = urlParams.get("firstStop"), secondStop = urlParams.get("secondStop");
                 if (stops.hasOwnProperty(firstStop) && stops.hasOwnProperty(secondStop)) {
-                    map.fitBounds([
-                        [stops[firstStop][1], stops[firstStop][2]],
-                        [stops[secondStop][1], stops[secondStop][2]]
-                    ], { // Default marker: 25px tall, 41px wide, anchor: [12, 41], add 10px margin
-                        paddingTopLeft: [22, 51],
-                        paddingBottomRight: [23, 10],
-                        animate: false
-                    });
                     selectFirstStop(firstStop);
                     selectSecondStop(secondStop, false);
-                    return;
                 }
             }
-            resetMap(false);
         }
         processQueryParams(window.location.search);
 
