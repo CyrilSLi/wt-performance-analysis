@@ -824,6 +824,7 @@
             resetTable();
             grid = canvasDatagrid({
                 allowColumnReordering: false,
+                columnHeaderClickBehavior: "select",
                 data: Object.values(segsByTrip),
                 editable: false,
                 ellipsisText: "",
@@ -917,8 +918,8 @@
 
             grid.addEventListener("contextmenu", e => {
                 const isFrozen = grid.frozenColumn === 3;
-                const selRows = Math.min(grid.viewData.length, Math.max(0, grid.selectionBounds.right + 1 - grid.selectionBounds.left));
-                const selCols = Math.min(grid.visibleSchema.length, Math.max(0, grid.selectionBounds.bottom + 1 - grid.selectionBounds.top));
+                const selRows = Math.min(grid.visibleSchema.length, Math.max(0, grid.selectionBounds.right + 1 - grid.selectionBounds.left));
+                const selCols = Math.min(grid.viewData.length, Math.max(0, grid.selectionBounds.bottom + 1 - grid.selectionBounds.top));
                 e.items.push(...[
                     {
                         title: `${isFrozen ? "Unfreeze" : "Freeze"} trip, day, and run`,
