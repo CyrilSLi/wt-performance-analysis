@@ -138,6 +138,15 @@
         #processing.hidden + #view-source {
             display: block;
         }
+
+        .leaflet-popup * {
+            font-size: 13px;
+        }
+
+        .leaflet-popup p:empty {
+            margin: 0px;
+            padding: 2px 0px;
+        }
     </style>
 </head>
 <body>
@@ -242,10 +251,10 @@
                 stopServs.add(Math.floor(dir / directions.length));
             });
             return new L.marker([lat, lng]).bindPopup(
-                `<b>${stopName}</b><br>Stop ID: <a href="https://winnipegtransit.com/stops/${realStopId}" target="_blank" rel="noopener noreferrer">${stopId}</a>` +
-                (dirs.length > 0 ? `<br>Routes:<br><ul><li>${[...stopDirs].sort().join("</li><li>")}</li></ul>` : "") +
-                (dirs.length > 0 ? `<br>Services:<br><ul><li>${services.filter((_, i) => stopServs.has(i)).join("</li><li>")}</li></ul>` : "") +
-                (fnName ? `<br><button onclick="${fnName}('${stopId}')">Select this stop</button>` : "")
+                `<b>${stopName}</b><p></p>Stop ID: <a href="https://winnipegtransit.com/stops/${realStopId}" target="_blank" rel="noopener noreferrer">${stopId}</a>` +
+                (dirs.length > 0 ? `<p></p>Routes:<p></p><ul><li>${[...stopDirs].sort().join("</li><li>")}</li></ul>` : "") +
+                (dirs.length > 0 ? `<p></p>Services:<p></p><ul><li>${services.filter((_, i) => stopServs.has(i)).join("</li><li>")}</li></ul>` : "") +
+                (fnName ? `<p></p><p></p><button onclick="${fnName}('${stopId}')">Select this stop</button>` : "")
             );
         }
 
@@ -283,7 +292,11 @@
         }
 
         function pushSearchState(url) {
-            history.pushState({ query: url.search }, "", url);
+            if (!window.location.search && url.search) { // Replace the empty history state
+                history.replaceState({ query: url.search }, "", url);
+            } else {
+                history.pushState({ query: url.search }, "", url);
+            }
         }
 
         let firstStopId, secondStopId;
@@ -1069,7 +1082,7 @@
         processQueryParams(window.location.search);
 
         window.history.replaceState({ query: window.location.search }, "", null);
-        window.addEventListener("popstate", e => processQueryParams(e.state?.query));
+        window.addEventListener("popstate", e => e.state?.query != null && processQueryParams(e.state.query));
     </script>
 </body>
 </html>
