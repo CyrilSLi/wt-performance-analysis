@@ -11,6 +11,7 @@
     <script src="https://cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dagre-d3@0.6.4/dist/dagre-d3.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-datagrid@0.27/dist/canvas-datagrid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3fc@15.2/build/d3fc.min.js"></script>
     <script src="https://wt-performance-analysis-r2.cyrilsli.workers.dev/data.js"></script>
     <style>
         * {
@@ -88,6 +89,11 @@
             justify-content: center;
             content: attr(id);
             font-size: 24px;
+        }
+
+        #chart-canvas {
+            width: 100%;
+            height: 100%;
         }
 
         h1 {
@@ -179,7 +185,7 @@
     </fieldset>
     <div id="panes">
         <div id="map"></div>
-        <svg id="dag" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="dag"></svg>
         <div id="chart"></div>
         <div id="table"></div>
     </div>
@@ -305,7 +311,7 @@
 
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
-        let grid;
+        let grid, chartStyle;
 
         function resetFilters() {
             document.getElementById("min-trip-count").value = 2; // 1 contains too many outliers
@@ -357,6 +363,7 @@
 
             firstStopId = secondStopId = null;
             secondStops = {}, paths = {}, selectedData = {};
+            chartStyle = 0;
 
             selectedStops.clearLayers();
             allStops.addTo(map);
@@ -367,6 +374,7 @@
 
             resetSVG();
             resetTable();
+            resetChart();
         }
         document.getElementById("reset").addEventListener("click", () => resetMap());
 
@@ -545,7 +553,12 @@
         });
 
         function renderDAG() { // Side effect: sets selectedData
-            selectedData = { filteredSegs: {}, longestPaths: {}, allSortedStops: [] };
+            selectedData = {
+                allSortedStops: [],
+                completeTrips: {},
+                filteredSegs: {},
+                longestPaths: {},
+            };
             const svg = resetSVG();
 
             const enlargedPane = document.querySelector("#panes > .enlarged");
@@ -734,10 +747,12 @@
             svg.call(d3zoom);
 
             enlargedPane?.classList.add("enlarged");
-            if (selectedData.allSortedStops.length > 0) { // Do not populate an empty table
+            if (selectedData.allSortedStops.length > 0) { // Do not populate/render empty table/chart
                 populateTable();
+                renderChart();
             } else {
                 resetTable();
+                resetChart();
             }
         }
 
@@ -792,8 +807,12 @@
                     totalTime += next[1];
                     currStop = next[0];
                 }
+
                 if (currStop === secondStopId) {
                     tripDayRow["total\ntime"] = totalTime;
+                    selectedData.completeTrips[tripDayRow.direction] = (
+                        selectedData.completeTrips[tripDayRow.direction] || []
+                    ).concat(tripDayRow);
                 }
             }
 
@@ -1022,6 +1041,33 @@
                     grid.resize();
                 }
             });
+        }
+
+        function resetChart() {
+            document.getElementById("chart-canvas")?.remove();
+        }
+
+        const chartStyles = [dayTimeScatter];
+        function renderChart() {
+            resetChart();
+            const chartCanvas = document.createElement("d3fc-canvas");
+            chartCanvas.id = "chart-canvas";
+            document.getElementById("chart").appendChild(chartCanvas);
+            chartCanvas.addEventListener("draw", function() {
+                chartStyles[chartStyle](this.querySelector("canvas").getContext("2d"));
+            });
+            new ResizeObserver(() => chartCanvas.requestRedraw()).observe(chartCanvas.parentElement);
+        }
+
+        function cycleChart() {
+            chartStyle = (chartStyle + 1) % chartStyles.length;
+            renderChart();
+        }
+        document.getElementById("cycle-chart").addEventListener("click", cycleChart);
+
+        function dayTimeScatter(ctx) {
+            console.log(selectedData.completeTrips);
+            return;
         }
 
         function exportSVG() {
