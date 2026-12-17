@@ -32,6 +32,7 @@
             display: flex;
             flex-direction: column;
             padding: 10px;
+            overflow: hidden;
         }
 
         b, h1 {
@@ -207,6 +208,7 @@
 
         new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
         new ResizeObserver(() => grid?.resize() && grid?.draw()).observe(document.getElementById("table"));
+        new ResizeObserver(() => chartCanvas?.requestRedraw()).observe(document.getElementById("chart"));
 
         const map = L.map("map", {
             fadeAnimation: false,
@@ -311,7 +313,7 @@
 
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
-        let grid, chartStyle;
+        let grid, chartCanvas, chartStyle;
 
         function resetFilters() {
             document.getElementById("min-trip-count").value = 2; // 1 contains too many outliers
@@ -757,10 +759,8 @@
         }
 
         function resetTable() {
-            if (grid) {
-                grid?.dispose();
-                grid = null;
-            }
+            grid?.dispose();
+            grid = null;
             document.getElementById("table").innerHTML = "";
         }
 
@@ -1044,19 +1044,20 @@
         }
 
         function resetChart() {
-            document.getElementById("chart-canvas")?.remove();
+            chartCanvas?.remove();
+            chartCanvas = null;
         }
 
         const chartStyles = [dayTimeScatter];
         function renderChart() {
             resetChart();
-            const chartCanvas = document.createElement("d3fc-canvas");
+            chartCanvas = document.createElement("d3fc-canvas");
             chartCanvas.id = "chart-canvas";
             document.getElementById("chart").appendChild(chartCanvas);
             chartCanvas.addEventListener("draw", function() {
                 chartStyles[chartStyle](this.querySelector("canvas").getContext("2d"));
             });
-            new ResizeObserver(() => chartCanvas.requestRedraw()).observe(chartCanvas.parentElement);
+            chartCanvas.requestRedraw();
         }
 
         function cycleChart() {
