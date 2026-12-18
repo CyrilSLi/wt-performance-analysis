@@ -777,8 +777,10 @@
                         tripDayRow = segsByTrip[tripDayKey] = {
                             trip,
                             run,
-                            direction: formatDir(dir),
+                            direction: formatDir(dir, true),
                             day: offsetToDate(day, false),
+                            rawDir: dir,
+                            rawDay: day,
                             "start\nhour": hour,
                             "end\nhour": hour,
                         };
@@ -968,6 +970,14 @@
                 const isFrozen = grid.frozenColumn === 3;
                 const selRows = Math.min(grid.visibleSchema.length, Math.max(0, grid.selectionBounds.right + 1 - grid.selectionBounds.left));
                 const selCols = Math.min(grid.viewData.length, Math.max(0, grid.selectionBounds.bottom + 1 - grid.selectionBounds.top));
+
+                for (let i = e.items.length - 1; i >= 0; i--) {
+                    let title = e.items[i]?.title;
+                    title = typeof title === "string" ? title : title.textContent || "";
+                    if (title.startsWith("Add/Remove ") || title.startsWith("Hide ")) {
+                        e.items.splice(i, 1);
+                    }
+                }
 
                 e.items.push(
                     {

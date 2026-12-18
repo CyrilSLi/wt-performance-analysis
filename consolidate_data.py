@@ -19,7 +19,7 @@ for i in glob(".cache/stop_segs-*.json"):
         continue
 
     schedule_obj = perf_data["schedules"].setdefault(schedule, {
-        "services": ["Weekday", "Saturday", "Sunday"],
+        "services": ["Wkd", "Sat", "Sun"],
         "directions": {},
         "trip_info": [],
         "stop_segs": {},
