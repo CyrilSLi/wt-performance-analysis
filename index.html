@@ -275,8 +275,8 @@
             });
             return new L.marker([lat, lng]).bindPopup(
                 `<b>${stopName}</b><p></p>Stop ID: <a href="https://winnipegtransit.com/stops/${realStopId}" target="_blank" rel="noopener noreferrer">${stopId}</a>` +
-                (dirs.length > 0 ? `<p></p>Routes:<p></p><ul><li>${[...stopDirs].sort().join("</li><li>")}</li></ul>` : "") +
-                (dirs.length > 0 ? `<p></p>Services:<p></p><ul><li>${services.filter((_, i) => stopServs.has(i)).join("</li><li>")}</li></ul>` : "") +
+                (dirs.length > 0 ? `<p></p>Services: ${services.filter((_, i) => stopServs.has(i)).join(", ")}` : "") +
+                (dirs.length > 0 ? `<p></p>Directions:<p></p><ul><li>${[...stopDirs].sort().join("</li><li>")}</li></ul>` : "") +
                 (fnName ? `<p></p><p></p><button onclick="${fnName}('${stopId}')">Select this stop</button>` : "")
             );
         }
