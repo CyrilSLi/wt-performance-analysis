@@ -9,9 +9,10 @@
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1/dist/leaflet.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1/dist/leaflet.markercluster.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-legend/2.25.6/d3-legend.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dagre-d3@0.6.4/dist/dagre-d3.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-datagrid@0.27/dist/canvas-datagrid.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/d3fc@15.2/build/d3fc.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3fc@14/build/d3fc.min.js"></script>
     <script src="https://wt-performance-analysis-r2.cyrilsli.workers.dev/data.js"></script>
     <style>
         * {
@@ -158,6 +159,16 @@
             margin: 0px;
             padding: 2px 0px;
         }
+
+        #chart .x-axis {
+            height: 3em;
+        }
+
+        #chart .x-axis .tick text {
+            transform: rotate(-90deg) translate(-8px, calc(-0.71em + 0.5px));
+            dominant-baseline: central;
+            text-anchor: end;
+        }
     </style>
 </head>
 <body>
@@ -208,7 +219,7 @@
 
         new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
         new ResizeObserver(() => grid?.resize() && grid?.draw()).observe(document.getElementById("table"));
-        new ResizeObserver(() => chartCanvas?.requestRedraw()).observe(document.getElementById("chart"));
+        new ResizeObserver(() => chartFn?.()).observe(document.getElementById("chart"));
 
         const map = L.map("map", {
             fadeAnimation: false,
@@ -313,7 +324,7 @@
 
         let firstStopId, secondStopId;
         let secondStops, paths, selectedData;
-        let grid, chartCanvas, chartStyle;
+        let grid, chartFn, chartStyle;
 
         function resetFilters() {
             document.getElementById("min-trip-count").value = 2; // 1 contains too many outliers
@@ -557,7 +568,7 @@
         function renderDAG() { // Side effect: sets selectedData
             selectedData = {
                 allSortedStops: [],
-                completeTrips: {},
+                completeTrips: [],
                 filteredSegs: {},
                 longestPaths: {},
             };
@@ -779,7 +790,6 @@
                             run,
                             direction: formatDir(dir, true),
                             day: offsetToDate(day, false),
-                            rawDir: dir,
                             rawDay: day,
                             "start\nhour": hour,
                             "end\nhour": hour,
@@ -812,9 +822,7 @@
 
                 if (currStop === secondStopId) {
                     tripDayRow["total\ntime"] = totalTime;
-                    selectedData.completeTrips[tripDayRow.direction] = (
-                        selectedData.completeTrips[tripDayRow.direction] || []
-                    ).concat(tripDayRow);
+                    selectedData.completeTrips.push(tripDayRow);
                 }
             }
 
@@ -1053,21 +1061,17 @@
             });
         }
 
+        const chartStyles = [dayTimeScatter];
+
         function resetChart() {
-            chartCanvas?.remove();
-            chartCanvas = null;
+            d3.select("#chart").selectAll("*").remove();
+            chartFn = null;
         }
 
-        const chartStyles = [dayTimeScatter];
         function renderChart() {
             resetChart();
-            chartCanvas = document.createElement("d3fc-canvas");
-            chartCanvas.id = "chart-canvas";
-            document.getElementById("chart").appendChild(chartCanvas);
-            chartCanvas.addEventListener("draw", function() {
-                chartStyles[chartStyle](this.querySelector("canvas").getContext("2d"));
-            });
-            chartCanvas.requestRedraw();
+            chartFn = chartStyles[chartStyle]();
+            chartFn();
         }
 
         function cycleChart() {
@@ -1076,9 +1080,63 @@
         }
         document.getElementById("cycle-chart").addEventListener("click", cycleChart);
 
-        function dayTimeScatter(ctx) {
-            console.log(selectedData.completeTrips);
-            return;
+        function dayTimeScatter() {
+            const data = selectedData.completeTrips;
+
+            const xScale =  d3.scaleLinear()
+                .domain(d3.extent(data, d => d.rawDay))
+            const yScale = d3.scaleLinear()
+                .domain(d3.extent(data, d => d["total\ntime"]))
+                .nice();
+            const origXScale = xScale.copy(), origYScale = yScale.copy();
+
+            const dirGroups = [...new Set(data.map(d => d.direction.slice(0, d.direction.indexOf(" "))))];
+            const colorScale = d3.scaleOrdinal()
+                .domain(dirGroups)
+                .range(d3.range(dirGroups.length).map(i =>
+                    d3.hcl(i * 360 / dirGroups.length, 50, 50).toString()
+                ));
+            const legend = d3.legendColor()
+                .scale(colorScale)
+                .orient("vertical");
+
+            const zoom = d3.zoom().on("zoom", () => {
+                yScale.domain(d3.event.transform.rescaleY(origYScale).domain());
+                chartFn();
+            });
+
+            const chart = fc
+                .chartCartesian(xScale, yScale)
+                .canvasPlotArea(fc
+                    .seriesCanvasPoint()
+                    .crossValue(d => d.rawDay)
+                    .mainValue(d => d["total\ntime"])
+                    .size(50)
+                    .decorate((ctx, d) => {
+                        ctx.fillStyle = ctx.strokeStyle = colorScale(d.direction.slice(0, d.direction.indexOf(" ")));
+                    })
+                )
+                .xLabel("Day")
+                .xTickFormat((o) => offsetToDate(o, false))
+                .yLabel("Total time")
+                .decorate(sel => {
+                    sel.select(".plot-area")
+                        .on("measure.range", () => {
+                            origXScale.range([0, d3.event.detail.width]);
+                            origYScale.range([d3.event.detail.height, 0]);
+                        })
+                        .call(zoom)
+                        .on("dblclick.zoom", null);
+                    sel.select(".legend")
+                        .select("svg")
+                        .call(legend);
+                });
+
+            return () => d3.select("#chart").datum(data).call(chart);
+        }
+
+        function hourTimeBar() {
+
         }
 
         function exportSVG() {
