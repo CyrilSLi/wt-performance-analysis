@@ -72,7 +72,7 @@
                 overflow-y: scroll;
                 grid-template: repeat(4, max-content) / 1fr;
                 margin-right: -10px;
-                padding-right: 30px;
+                padding-right: 40px;
             }
 
             #panes > * {
@@ -99,6 +99,12 @@
             max-height: 100%;
             background-color: white;
             border: 2px solid black;
+        }
+
+        #table {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
         }
 
         #panes > *:empty::before {
@@ -243,6 +249,9 @@
         const stops = window.perfData.stops;
 
         document.querySelectorAll("#panes > *").forEach(el => el.addEventListener("dblclick", ev => {
+            if (narrowMediaQuery.matches) {
+                return;
+            }
             ev.preventDefault();
             ev.stopImmediatePropagation();
             const wasEnlarged = el.classList.contains("enlarged");
@@ -252,9 +261,22 @@
             }
         }));
 
+        const narrowMediaQuery = window.matchMedia("(max-width: 839.98px)");
         new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
-        new ResizeObserver(() => grid?.resize() && grid?.draw()).observe(document.getElementById("table"));
         new ResizeObserver(() => chartFn?.()).observe(document.getElementById("chart"));
+        new ResizeObserver(() => grid?.resize() && grid?.draw()).observe(document.getElementById("table"));
+
+        const dagEl = document.getElementById("dag"); 
+        new ResizeObserver(() => { // Fix for iOS SVG element height bug
+            if (narrowMediaQuery.matches) {
+                const width = dagEl.getBoundingClientRect().width;
+                dagEl.style.setProperty("height", width + "px", "important");
+                dagEl.style.setProperty("min-height", width + "px", "important");
+            } else {
+                dagEl.style.removeProperty("height");
+                dagEl.style.removeProperty("min-height");
+            }
+        }).observe(dagEl);
 
         const map = L.map("map", {
             fadeAnimation: false,
