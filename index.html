@@ -20,7 +20,7 @@
             padding: 0px;
             font-weight: normal;
             border: none;
-            font-family: arial, sans-serif;
+            font-family: arial, "Liberation Sans", sans-serif;
             color: black;
             box-sizing: border-box;
         }
@@ -177,7 +177,16 @@
             grid-template-columns: 0px auto 1fr auto 0px;
             grid-template-rows: 10px auto 1fr auto 10px;
         }
+
+        d3fc-group.cartesian-chart>.bottom-label {
+            font-size: 16px;
+            line-height: 1.5;
+            width: min-content;
+            justify-self: right;
+            transform: translate(100%, calc(-50% + 2px));
+        }
     </style>
+    <style id="direction-label-colors"></style>
 </head>
 <body>
     <header>
@@ -605,7 +614,7 @@
 
                 #dag .label, #dag .edgeLabel {
                     fill: black;
-                    font: 12px Arial, Liberation Sans, sans-serif;
+                    font: 12px Arial, "Liberation Sans", sans-serif;
                     stroke: white;
                     stroke-width: 4px;
                     stroke-linejoin: round;
@@ -618,7 +627,7 @@
 
                 #dag .direction-label {
                     fill: black;
-                    font: bold 16px Arial, Liberation Sans, sans-serif;
+                    font: bold 16px Arial, "Liberation Sans", sans-serif;
                 }
 
                 #dag .edgePath path {
@@ -648,7 +657,9 @@
 
             const segKey = (from, to, dir) => `${from}-${to}-${dir}`;
 
-            for (const [dir, segs] of Object.entries(paths)) {
+            for (const [dir, segs] of Object.entries(paths).sort( // Sort by route first, then service
+                ([a], [b]) => formatDir(a).localeCompare(formatDir(b), "en-US") || a - b
+            )) {
                 const graph = new dagreD3.graphlib.Graph()
                     .setGraph({
                         rankdir: "TB",
@@ -736,11 +747,13 @@
                 new dagreD3.render()(inner, graph);
 
                 let bbox = group.node().getBBox();
+                const labelText = formatDir(dir, true);
                 const label = group.append("text")
                     .attr("class", "direction-label")
+                    .attr("data-label", labelText)
                     .attr("x", bbox.x + bbox.width / 2)
                     .attr("text-anchor", "middle")
-                    .text(formatDir(dir, true));
+                    .text(labelText);
 
                 const labelBBox = label.node().getBBox(), gap = 10;
                 if (bbox.width > labelBBox.width + 4 * gap) {
@@ -1070,13 +1083,14 @@
         }
 
         const chartStyles = [
-            totalTimeScatter.bind(null, "rawDay", (x) => offsetToDate(x, false)),
-            totalTimeScatter.bind(null, "start\nhour")
+            totalTimeScatter.bind(null, "rawDay", "Day", (x) => offsetToDate(x, false)),
+            totalTimeScatter.bind(null, "start\nhour", "Hour")
         ];
 
         function resetChart() {
             d3.select("#chart").selectAll("*").remove();
             chartFn = null;
+            document.getElementById("direction-label-colors").innerHTML = "";
         }
 
         function renderChart() {
@@ -1100,7 +1114,7 @@
             d3.select(".plot-area").call(zoom.transform, d3.zoomIdentity.translate(0, ty).scale(k));
         }
 
-        function totalTimeScatter(xKey, xTickFormat = (x) => x) {
+        function totalTimeScatter(xKey, xLabel, xTickFormat = (x) => x) {
             const data = selectedData.completeTrips;
             const yKey = "total\ntime";
             const getGroup = (d) => d.direction.slice(0, d.direction.indexOf(" "));
@@ -1166,6 +1180,7 @@
                     .seriesCanvasMulti()
                     .series([points, lines])
                 )
+                .xLabel(`Time ${xLabel}`)
                 .xTickFormat(xTickFormat)
                 .yTickFormat(d3.format("")) // Remove trailing zeros
                 .decorate(sel => {
@@ -1198,6 +1213,13 @@
                         .call(zoom)
                         .on("dblclick.zoom", null);
                 });
+
+            const dirLabelColors = {};
+            document.querySelectorAll("[data-label]").forEach(el => {
+                const group = getGroup({ direction: el.getAttribute("data-label") });
+                dirLabelColors[group] = `#dag .direction-label[data-label^="${group} "] { fill: ${opaqueColorScale(group)}; }`;
+            });
+            document.getElementById("direction-label-colors").innerHTML = Object.values(dirLabelColors).join("\n");
 
             return () => d3.select("#chart").datum(data).call(chart);
         }
@@ -1237,11 +1259,7 @@
             svgEl.setAttribute("width", bbox.width + 2 * svgMargin);
             svgEl.setAttribute("height", bbox.height + 2 * svgMargin);
 
-            let source = new XMLSerializer().serializeToString(svgEl);
-            source = '<?xml version="1.0" encoding="UTF-8"?>\n' + source.replace(
-                "<svg", '<svg xmlns="http://www.w3.org/2000/svg"'
-            );
-
+            let source = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svgEl);
             const blob = new Blob([source], { type: "image/svg+xml" });
             const url = URL.createObjectURL(blob);
 
