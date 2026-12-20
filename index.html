@@ -52,8 +52,11 @@
             gap: 10px;
         }
 
-        fieldset {
+        header, fieldset {
             flex-wrap: wrap;
+        }
+
+        fieldset {
             gap: 5px;
         }
 
@@ -64,12 +67,27 @@
             min-height: 0px;
         }
 
-        #panes:has(> .enlarged) {
-            grid-template: minmax(0px, 1fr) / minmax(0px, 1fr);
+        @media (max-width: 839.98px) {
+            #panes {
+                overflow-y: scroll;
+                grid-template: repeat(4, max-content) / 1fr;
+                margin-right: -10px;
+                padding-right: 30px;
+            }
+
+            #panes > * {
+                aspect-ratio: 1 / 1;
+            }
         }
 
-        #panes:has(> .enlarged) > *:not(.enlarged) {
-            display: none;
+        @media (min-width: 840px) {
+            #panes:has(> .enlarged) {
+                grid-template: minmax(0px, 1fr) / minmax(0px, 1fr);
+            }
+
+            #panes:has(> .enlarged) > *:not(.enlarged) {
+                display: none;
+            }
         }
 
         #panes > * {
