@@ -279,33 +279,62 @@
             }
         }).observe(dagEl);
 
+        const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+        const mapState = JSON.parse(localStorage.getItem("mapState") || "{}");
+        const isRetina = L.Browser.retina;
+        const baseMaps = {
+            "WT Tiles Day": L.tileLayer(`https://trn-maps.winnipeg.ca/day${isRetina ? "@2x" : ""}/{z}/{x}/{y}.png`, {
+                attribution,
+                maxNativeZoom: 19,
+                maxZoom: 22,
+                tileSize: isRetina ? 128 : 256,
+                zoomOffset: isRetina ? 1 : 0,
+                detectRetina: false
+            }),
+            "WT Tiles Night": L.tileLayer(`https://trn-maps.winnipeg.ca/night${isRetina ? "@2x" : ""}/{z}/{x}/{y}.png`, {
+                attribution,
+                maxNativeZoom: 19,
+                maxZoom: 22,
+                tileSize: isRetina ? 128 : 256,
+                zoomOffset: isRetina ? 1 : 0,
+                detectRetina: false
+            }),
+            "OSM Standard": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution,
+                maxNativeZoom: 19,
+                maxZoom: 22
+            }),
+            "ÖPNVKarte": L.tileLayer("https://tile.memomaps.de/tilegen/{z}/{x}/{y}.png", {
+                attribution,
+                maxNativeZoom: 18,
+                maxZoom: 22
+            })
+        };
+
         const map = L.map("map", {
             fadeAnimation: false,
             markerZoomAnimation: false,
+            layers: [baseMaps[mapState.baseLayer] || baseMaps["WT Tiles Day"]]
         });
 
-        if (localStorage.getItem("mapState")) {
-            const { center, zoom } = JSON.parse(localStorage.getItem("mapState"));
-            map.setView(center, zoom);
+        L.control.layers(baseMaps).addTo(map);
+        map.on("baselayerchange", (e) => {
+            localStorage.setItem("mapState", JSON.stringify(Object.assign(mapState, {
+                baseLayer: e.name
+            })));
+        });
+
+        if (mapState.center && mapState.zoom) {
+            map.setView(mapState.center, mapState.zoom);
         } else {
             map.fitBounds([[49.71, -97.35], [50.00, -96.95]]);
         }
 
-        const isRetina = L.Browser.retina;
-        L.tileLayer(`https://trn-maps.winnipeg.ca/day${isRetina ? "@2x" : ""}/{z}/{x}/{y}.png`, {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            maxNativeZoom: 19,
-            maxZoom: 22,
-            tileSize: isRetina ? 128 : 256,
-            zoomOffset: isRetina ? 1 : 0,
-            detectRetina: false,
-        }).addTo(map);
-
         map.on("moveend", () => {
-            localStorage.setItem("mapState", JSON.stringify({
+            localStorage.setItem("mapState", JSON.stringify(Object.assign(mapState, {
                 center: map.getCenter(),
                 zoom: map.getZoom()
-            }));
+            })));
         });
 
         function markerClusterGroup() {
