@@ -1102,40 +1102,69 @@
 
         function totalTimeScatter(xKey, xTickFormat = (x) => x) {
             const data = selectedData.completeTrips;
+            const yKey = "total\ntime";
+            const getGroup = (d) => d.direction.slice(0, d.direction.indexOf(" "));
 
             const xExtent = d3.extent(data, d => d[xKey]);
             const xScale = d3.scaleLinear()
                 .domain([xExtent[0] - 1, xExtent[1] + 1])
             const yScale = d3.scaleLinear()
-                .domain(d3.extent(data, d => d["total\ntime"]))
+                .domain(d3.extent(data, d => d[yKey]))
                 .nice();
 
             const origXScale = xScale.copy(), origYScale = yScale.copy();
             const maxXTicks = xScale.domain()[1] - xScale.domain()[0] + 1;
 
-            const dirGroups = [...new Set(data.map(d => d.direction.slice(0, d.direction.indexOf(" "))))];
+            const dirGroups = [...new Set(data.map(getGroup))];
+            const colors = d3.range(dirGroups.length).map(i => d3.hcl(i * 360 / dirGroups.length, 74, 39));
             const colorScale = d3.scaleOrdinal()
                 .domain(dirGroups)
-                .range(d3.range(dirGroups.length).map(i =>
-                    d3.hcl(i * 360 / dirGroups.length, 74, 39).copy({ opacity: 0.25 }).toString()
-                ));
+                .range(colors.map(c => c.copy({ opacity: 0.25 }).toString()));
+            const opaqueColorScale = d3.scaleOrdinal()
+                .domain(dirGroups)
+                .range(colors.map(c => c.toString()));
+
+            const medians = d3.nest()
+                .key(getGroup)
+                .key(d => d[xKey])
+                .rollup(values => d3.median(values, d => d[yKey]))
+                .entries(data);
+            medians.forEach(group => group.values.sort((a, b) => d3.ascending(+a.key, +b.key)));
 
             const zoom = d3.zoom().scaleExtent([1, Infinity]).on("zoom", () => {
                 yScale.domain(d3.event.transform.rescaleY(origYScale).domain());
                 chartFn();
             });
 
-            let prevHeight;
+            let prevHeight, initialZoomApplied = false;
+
+            const points = fc
+                .seriesCanvasPoint()
+                .crossValue(d => d[xKey])
+                .mainValue(d => d[yKey])
+                .size(50)
+                .decorate((ctx, d) => {
+                    ctx.fillStyle = ctx.strokeStyle = colorScale(getGroup(d));
+                });
+
+            const lines = fc
+                .seriesCanvasMulti()
+                .series(medians.map(group => fc
+                    .seriesCanvasLine()
+                    .crossValue(d => +d.key)
+                    .mainValue(d => d.value)
+                    .decorate(ctx => {
+                        ctx.strokeStyle = opaqueColorScale(group.key);
+                        ctx.lineWidth = 2;
+                    })
+                ))
+                .mapping((data, index) => medians[index].values);
+
             const chart = fc
                 .chartCartesian(xScale, yScale)
                 .canvasPlotArea(fc
-                    .seriesCanvasPoint()
-                    .crossValue(d => d[xKey])
-                    .mainValue(d => d["total\ntime"])
-                    .size(50)
-                    .decorate((ctx, d) => {
-                        ctx.fillStyle = ctx.strokeStyle = colorScale(d.direction.slice(0, d.direction.indexOf(" ")));
-                    })
+                    .seriesCanvasMulti()
+                    .series([points, lines])
                 )
                 .xTickFormat(xTickFormat)
                 .yTickFormat(d3.format("")) // Remove trailing zeros
@@ -1149,7 +1178,15 @@
                             if (height !== prevHeight) {
                                 prevHeight = height;
                                 origYScale.range([height, 0]);
+                                if (initialZoomApplied) { // Prevent duplicate call
+                                    restoreZoom(zoom, yScale, origYScale);
+                                }
+                            }
+
+                            if (!initialZoomApplied) {
+                                yScale.domain([0, d3.quantile(data.map(d => d[yKey]).sort(d3.ascending), 0.99)]);
                                 restoreZoom(zoom, yScale, origYScale);
+                                initialZoomApplied = true;
                             }
 
                             chart.xTicks(Math.min(Math.floor(width / 12.5), maxXTicks));
