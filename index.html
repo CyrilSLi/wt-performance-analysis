@@ -9,10 +9,9 @@
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1/dist/leaflet.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1/dist/leaflet.markercluster.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3-legend/2.25.6/d3-legend.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/dagre-d3@0.6.4/dist/dagre-d3.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-datagrid@0.27/dist/canvas-datagrid.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/d3fc@14/build/d3fc.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-datagrid@0.27.2/dist/canvas-datagrid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3fc@14.2.6/build/d3fc.min.js"></script>
     <script src="https://wt-performance-analysis-r2.cyrilsli.workers.dev/data.js"></script>
     <style>
         * {
@@ -168,6 +167,15 @@
             transform: rotate(-90deg) translate(-8px, calc(-0.71em + 0.5px));
             dominant-baseline: central;
             text-anchor: end;
+        }
+
+        #chart .x-axis g:first-of-type, #chart .x-axis g:last-of-type {
+            display: none;
+        }
+
+        d3fc-group.cartesian-chart {
+            grid-template-columns: 0px auto 1fr auto 0px;
+            grid-template-rows: 10px auto 1fr auto 10px;
         }
     </style>
 </head>
@@ -1061,7 +1069,10 @@
             });
         }
 
-        const chartStyles = [dayTimeScatter];
+        const chartStyles = [
+            totalTimeScatter.bind(null, "rawDay", (x) => offsetToDate(x, false)),
+            totalTimeScatter.bind(null, "start\nhour")
+        ];
 
         function resetChart() {
             d3.select("#chart").selectAll("*").remove();
@@ -1070,7 +1081,8 @@
 
         function renderChart() {
             resetChart();
-            chartFn = chartStyles[chartStyle]();
+            const renderFn = chartStyles[chartStyle]();
+            chartFn = () => chart.clientWidth > 0 && renderFn();
             chartFn();
         }
 
@@ -1080,56 +1092,74 @@
         }
         document.getElementById("cycle-chart").addEventListener("click", cycleChart);
 
-        function dayTimeScatter() {
+        function restoreZoom(zoom, yScale, origYScale) {
+            const [y0, y1] = yScale.domain();
+            const [d0, d1] = origYScale.domain(), [r0, r1] = origYScale.range();
+            const k = (d1 - d0) / (y1 - y0);
+            const ty = r0 - k * origYScale(y0);
+            d3.select(".plot-area").call(zoom.transform, d3.zoomIdentity.translate(0, ty).scale(k));
+        }
+
+        function totalTimeScatter(xKey, xTickFormat = (x) => x) {
             const data = selectedData.completeTrips;
 
-            const xScale =  d3.scaleLinear()
-                .domain(d3.extent(data, d => d.rawDay))
+            const xExtent = d3.extent(data, d => d[xKey]);
+            const xScale = d3.scaleLinear()
+                .domain([xExtent[0] - 1, xExtent[1] + 1])
             const yScale = d3.scaleLinear()
                 .domain(d3.extent(data, d => d["total\ntime"]))
                 .nice();
+
             const origXScale = xScale.copy(), origYScale = yScale.copy();
+            const maxXTicks = xScale.domain()[1] - xScale.domain()[0] + 1;
 
             const dirGroups = [...new Set(data.map(d => d.direction.slice(0, d.direction.indexOf(" "))))];
             const colorScale = d3.scaleOrdinal()
                 .domain(dirGroups)
                 .range(d3.range(dirGroups.length).map(i =>
-                    d3.hcl(i * 360 / dirGroups.length, 50, 50).toString()
+                    d3.hcl(i * 360 / dirGroups.length, 74, 39).copy({ opacity: 0.25 }).toString()
                 ));
-            const legend = d3.legendColor()
-                .scale(colorScale)
-                .orient("vertical");
 
-            const zoom = d3.zoom().on("zoom", () => {
+            const zoom = d3.zoom().scaleExtent([1, Infinity]).on("zoom", () => {
                 yScale.domain(d3.event.transform.rescaleY(origYScale).domain());
                 chartFn();
             });
 
+            let prevHeight;
             const chart = fc
                 .chartCartesian(xScale, yScale)
                 .canvasPlotArea(fc
                     .seriesCanvasPoint()
-                    .crossValue(d => d.rawDay)
+                    .crossValue(d => d[xKey])
                     .mainValue(d => d["total\ntime"])
                     .size(50)
                     .decorate((ctx, d) => {
                         ctx.fillStyle = ctx.strokeStyle = colorScale(d.direction.slice(0, d.direction.indexOf(" ")));
                     })
                 )
-                .xLabel("Day")
-                .xTickFormat((o) => offsetToDate(o, false))
-                .yLabel("Total time")
+                .xTickFormat(xTickFormat)
+                .yTickFormat(d3.format("")) // Remove trailing zeros
                 .decorate(sel => {
                     sel.select(".plot-area")
                         .on("measure.range", () => {
-                            origXScale.range([0, d3.event.detail.width]);
-                            origYScale.range([d3.event.detail.height, 0]);
+                            const { width, height } = d3.event.detail;
+                            const [minY, maxY] = yScale.domain();
+
+                            origXScale.range([0, width]);
+                            if (height !== prevHeight) {
+                                prevHeight = height;
+                                origYScale.range([height, 0]);
+                                restoreZoom(zoom, yScale, origYScale);
+                            }
+
+                            chart.xTicks(Math.min(Math.floor(width / 12.5), maxXTicks));
+                            chart.yTickValues(yScale.ticks( // Recalculate yTicks due to zooming
+                                Math.floor(height / 25),
+                                Math.floor(maxY) - Math.floor(minY) + 1
+                            ).filter(Number.isInteger));
                         })
                         .call(zoom)
                         .on("dblclick.zoom", null);
-                    sel.select(".legend")
-                        .select("svg")
-                        .call(legend);
                 });
 
             return () => d3.select("#chart").datum(data).call(chart);
