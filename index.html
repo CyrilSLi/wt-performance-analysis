@@ -60,10 +60,6 @@
             gap: 5px;
         }
 
-        #schedule {
-            margin-left: -5px;
-        }
-
         #panes {
             flex: 1;
             display: grid;
@@ -224,7 +220,6 @@
 <body>
     <header>
         <h1>WT Perf. Analysis</h1>
-        <label for="schedule">Schedule:</label>
         <select id="schedule" name="schedule"></select>
         <button id="reset">Reset</button>
         <span id="data-operations">
@@ -258,7 +253,7 @@
         const scheduleEl = document.getElementById("schedule");
 
         scheduleEl.innerHTML = schedules.map(id => (
-            `<option value="${id}">${new Date(id * 1000).toISOString().slice(0, 10).replaceAll("-", "")}</option>`
+            `<option value="${id}">Schedule ${new Date(id * 1000).toISOString().slice(0, 10).replaceAll("-", "")}</option>`
         )).join("");
 
         scheduleEl.addEventListener("change", e => {
