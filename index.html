@@ -1129,7 +1129,7 @@
             const origXScale = xScale.copy(), origYScale = yScale.copy();
             const maxXTicks = xScale.domain()[1] - xScale.domain()[0] + 1;
 
-            const dirGroups = [...new Set(data.map(getGroup))];
+            const dirGroups = [...new Set(data.map(getGroup))].sort(d3.ascending);
             const colors = d3.range(dirGroups.length).map(i => d3.hcl(i * 360 / dirGroups.length, 74, 39));
             const colorScale = d3.scaleOrdinal()
                 .domain(dirGroups)
