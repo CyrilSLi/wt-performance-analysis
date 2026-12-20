@@ -194,6 +194,10 @@
             text-anchor: end;
         }
 
+        #chart .x-axis .tick text:has(>title), #chart .y-axis .tick text:has(>title) {
+            cursor: help;
+        }
+
         #chart .x-axis g:first-of-type, #chart .x-axis g:last-of-type {
             display: none;
         }
@@ -1153,7 +1157,17 @@
         }
 
         const chartStyles = [
-            totalTimeScatter.bind(null, "rawDay", "Day", (x) => offsetToDate(x, false)),
+            totalTimeScatter.bind( // 2017-01-01 was a Sunday
+                null, "rawDay", "Day",
+                (x) => `${services[[2, 0, 0, 0, 0, 0, 1][x % 7]]} ${offsetToDate(x, false).slice(4)}`,
+                (x) => new Date(dayOffset + x * 86400000).toLocaleDateString("en-US", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                    timeZone: "UTC"
+                })
+            ),
             totalTimeScatter.bind(null, "start\nhour", "Hour")
         ];
 
@@ -1184,7 +1198,7 @@
             d3.select(".plot-area").call(zoom.transform, d3.zoomIdentity.translate(0, ty).scale(k));
         }
 
-        function totalTimeScatter(xKey, xLabel, xTickFormat = (x) => x) {
+        function totalTimeScatter(xKey, xLabel, xTickFormat = (x) => x, xTooltip = null) {
             const data = selectedData.completeTrips;
             const yKey = "total\ntime";
             const getGroup = (d) => d.direction.slice(0, d.direction.indexOf(" "));
@@ -1252,7 +1266,15 @@
                 )
                 .xLabel(`Time ${xLabel}`)
                 .xTickFormat(xTickFormat)
+                .xDecorate(sel => {
+                    if (xTooltip) {
+                        sel.selectAll(".tick text").append("title").text(xTooltip);
+                    }
+                })
                 .yTickFormat(d3.format("")) // Remove trailing zeros
+                .yDecorate(sel => sel.selectAll(".tick text").append("title").text(sec => (
+                    Math.abs(sec) < 3600 ? `${(sec / 60).toFixed(1)} mins` : `${(sec / 3600).toFixed(2)} hours`
+                )))
                 .decorate(sel => {
                     sel.select(".plot-area")
                         .on("measure.range", () => {
