@@ -31,7 +31,7 @@ else:
 
 with open(csv_file) as f:
     try:
-        wrong_service_ids = 0
+        wrong_service_ids, unknown_trips = 0, 0
         for row in tqdm(csv.DictReader(f), total=line_count(csv_file), mininterval=0.5):
             match row["Day Type"]:
                 case "Weekday":
@@ -60,7 +60,7 @@ with open(csv_file) as f:
             direction_key = f'{service_id}-{row["Route Number"]} {row["Route Destination"]}'
             if direction_key not in directions:
                 if direction_key != "1-211 ": # Hardcoded case for standby trips
-                    raise ValueError(f"Unknown direction: {direction_key}")
+                    raise ValueError(f"Unknown direction: {direction_key} (schedule: {schedule})")
                 continue
             direction_index = directions.index(direction_key)
 
@@ -73,7 +73,9 @@ with open(csv_file) as f:
                         row["Stop Number"] = f"{prefix}{row['Stop Number']}"
                         break
                 else:
-                    raise ValueError(f"Unknown trip: {trip_key}")
+                    print(f"WARNING: Unknown trip: {trip_key} (schedule: {schedule})")
+                    unknown_trips += 1
+                    continue
             trip_id, stop_sequence = stop_trips[trip_key]
 
             service_day = offset_timestamp // 86400 - 17167 # Days since 2017-01-01 (first year with data)
@@ -90,6 +92,7 @@ with open(csv_file) as f:
         pass # Allow early exit for debugging
 
 print(f"Found and excluded {wrong_service_ids} rows with wrong day of week")
+print(f"Found and excluded {unknown_trips} rows with unknown trips")
 
 for schedule_start in stop_times:
     stop_segs = {}
