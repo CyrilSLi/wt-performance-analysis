@@ -73,7 +73,7 @@ with open(csv_file) as f:
                         row["Stop Number"] = f"{prefix}{row['Stop Number']}"
                         break
                 else:
-                    print(f"WARNING: Unknown trip: {trip_key} (schedule: {schedule})")
+                    # print(f"WARNING: Unknown trip: {trip_key} (schedule: {schedule})")
                     unknown_trips += 1
                     continue
             trip_id, stop_sequence = stop_trips[trip_key]

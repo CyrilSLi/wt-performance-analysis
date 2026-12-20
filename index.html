@@ -60,6 +60,10 @@
             gap: 5px;
         }
 
+        #schedule {
+            margin-left: -5px;
+        }
+
         #panes {
             flex: 1;
             display: grid;
@@ -126,7 +130,7 @@
             font-size: 24px;
         }
 
-        p, a, label, button, input {
+        p, a, label, button, input, select {
             font-size: 16px;
         }
 
@@ -134,7 +138,7 @@
             font-size: 12px;
         }
 
-        button, input {
+        button, input, select {
             background-color: #eee;
             border: 1px solid black;
             border-radius: 5px;
@@ -219,7 +223,9 @@
 </head>
 <body>
     <header>
-        <h1>WT Performance Analysis</h1>
+        <h1>WT Perf. Analysis</h1>
+        <label for="schedule">Schedule:</label>
+        <select id="schedule" name="schedule"></select>
         <button id="reset">Reset</button>
         <span id="data-operations">
             <button id="export-svg">Export SVG</button>
@@ -248,7 +254,27 @@
         <div id="table"></div>
     </div>
     <script>
-        const scheduleId = 1788652800; // TODO: User-selectable schedule
+        const schedules = Object.keys(window.perfData.schedules);
+        const scheduleEl = document.getElementById("schedule");
+
+        scheduleEl.innerHTML = schedules.map(id => (
+            `<option value="${id}">${new Date(id * 1000).toISOString().slice(0, 10).replaceAll("-", "")}</option>`
+        )).join("");
+
+        scheduleEl.addEventListener("change", e => {
+            const url = new URL(window.location.href);
+            url.searchParams.set("schedule", e.target.value);
+            window.location.href = url.toString(); // Reload page for new schedule
+        });
+
+        const url = new URL(window.location.href);
+        const scheduleParam = url.searchParams.get("schedule");
+        const scheduleId = schedules.includes(scheduleParam) ? scheduleParam : schedules[schedules.length - 1];
+        url.searchParams.set("schedule", scheduleId);
+        history.replaceState({ query: url.search }, "", url);
+        window.addEventListener("pageshow", () => { // Allows element time to render and update
+            scheduleEl.value = scheduleId;
+        });
 
         const { directions, services, trip_info, stop_segs } = window.perfData.schedules[scheduleId];
         const stops = window.perfData.stops;
@@ -457,7 +483,8 @@
         function resetMap(resetURL = true) {
             if (resetURL) {
                 const url = new URL(window.location.href);
-                url.search = "";
+                url.searchParams.delete("firstStop");
+                url.searchParams.delete("secondStop");
                 pushSearchState(url);
             }
 
@@ -1368,10 +1395,10 @@
         function processQueryParams(query) {
             resetMap(false);
             const urlParams = new URLSearchParams(query);
-            if (urlParams.has("firstStop") && urlParams.has("secondStop")) {
-                const firstStop = urlParams.get("firstStop"), secondStop = urlParams.get("secondStop");
-                if (stops.hasOwnProperty(firstStop) && stops.hasOwnProperty(secondStop)) {
-                    selectFirstStop(firstStop);
+            const firstStop = urlParams.get("firstStop"), secondStop = urlParams.get("secondStop");
+            if (fromStops.hasOwnProperty(firstStop)) {
+                selectFirstStop(firstStop);
+                if (secondStops.hasOwnProperty(secondStop)) {
                     selectSecondStop(secondStop, false);
                 }
             }
