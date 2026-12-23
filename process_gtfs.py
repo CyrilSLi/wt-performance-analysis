@@ -28,6 +28,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
         if not all(row["start_date"] == start_date and row["end_date"] == end_date for row in cal[1:]):
             raise ValueError("Inconsistent calendar dates")
         start_ts = int(calendar.timegm(time.strptime(start_date, "%Y%m%d")))
+        print(f"Schedule: {start_ts}")
         end_ts = int(calendar.timegm(time.strptime(end_date, "%Y%m%d"))) + 86400
 
         services = {}

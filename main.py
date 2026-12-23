@@ -184,7 +184,7 @@ for seg_key in stop_segs:
     trimmed_stop_segs.setdefault(stop_from, {}).setdefault(stop_to, {})[dir_index] = {day: hours.rstrip("|") for day, hours in stop_segs[seg_key].items()}
 schedule_obj["stop_segs"] = trimmed_stop_segs
 
-schedule_obj["directions"] = [i.lstrip("1-") for i in directions if i.startswith(("1-"))] # Only include one copy of each direction, reconstruct others
+schedule_obj["directions"] = [i.removeprefix("1-") for i in directions if i.startswith(("1-"))] # Only include one copy of each direction, reconstruct others
 
 orig_stops = json.load(open(f".cache/stops-{schedule_start}.json"))
 print(f"{len(stops_used)}/{len(orig_stops)} stops used")
