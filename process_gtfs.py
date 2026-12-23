@@ -33,12 +33,15 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
 
         services = {}
         for row in cal:
+            service_id = row["service_id"]
+            if len(service_id) != 1:
+                continue # Skip special services
             if all(row[day] == "1" for day in ["monday", "tuesday", "wednesday", "thursday", "friday"]):
-                services[row["service_id"]] = 1
+                services[service_id] = 1
             elif row["saturday"] == "1":
-                services[row["service_id"]] = 2
+                services[service_id] = 2
             elif row["sunday"] == "1":
-                services[row["service_id"]] = 3
+                services[service_id] = 3
         if len(services) != 3:
             raise ValueError("Missing service IDs")
 

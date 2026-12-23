@@ -264,7 +264,7 @@
 
         const url = new URL(window.location.href);
         const scheduleParam = parseInt(url.searchParams.get("schedule"));
-        const scheduleId = schedules.includes(scheduleParam) ? scheduleParam : schedules[schedules.length - 1];
+        const scheduleId = schedules.includes(scheduleParam) ? scheduleParam : schedules[0];
         url.searchParams.set("schedule", scheduleId);
         history.replaceState({ query: url.search }, "", url);
         window.addEventListener("pageshow", () => { // Allows element time to render and update
