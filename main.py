@@ -20,7 +20,7 @@ directions, stop_trips, dupe_stops, dupe_stops_prefix, schedule_end = pickle.loa
 
 csv_files = sorted(glob("Recent_Transit_On-Time_Performance_Data_*.csv"), reverse=True) + sorted(glob("on_time_performance_*.csv"), reverse=True)
 print("Num\tFile\n" + "\n".join(f"{i}\t{f}" for i, f in enumerate(csv_files)))
-csv_files = choice(csv_files, "Select the CSV file to process: ", 1)
+csv_files = choice(csv_files, "Select CSV files to process: ", 1)
 
 
 

@@ -7,11 +7,14 @@ from zipfile import ZipFile
 # Third-party modules
 from tqdm import tqdm
 
-from utils import base64_int, line_count
+from utils import choice, line_count
 
 
 
-for gtfs_zip in glob("mdb-717-*.zip"):
+feeds = sorted(glob("mdb-717-*.zip"), reverse=True)
+print("Num\tFile\n" + "\n".join(f"{i}\t{f}" for i, f in enumerate(feeds)))
+
+for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
     print(f"Processing {gtfs_zip}...")
     for i in glob(".gtfs/*"):
         if i != ".gtfs/.gitkeep":
