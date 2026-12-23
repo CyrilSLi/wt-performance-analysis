@@ -220,7 +220,7 @@
 <body>
     <header>
         <h1>WT Perf. Analysis</h1>
-        <select id="schedule" name="schedule"></select>
+        <select id="schedule" name="schedule" style="visibility: hidden;"></select>
         <button id="reset">Reset</button>
         <span id="data-operations">
             <button id="export-svg">Export SVG</button>
@@ -269,6 +269,7 @@
         history.replaceState({ query: url.search }, "", url);
         window.addEventListener("pageshow", () => { // Allows element time to render and update
             scheduleEl.value = scheduleId;
+            scheduleEl.removeAttribute("style");
         });
 
         [`${base_url}data-${scheduleId}.js`, "script.js"].forEach(url => {

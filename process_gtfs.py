@@ -56,7 +56,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
     trips, trip_runs = {}, {}
     with open(".gtfs/trips.txt") as f_trips:
         for row in tqdm(csv.DictReader(f_trips), total=line_count(".gtfs/trips.txt")):
-            service_id = services[row["service_id"]]
+            service_id = services.get(row["service_id"], 4)
             if service_id > 3:
                 continue # Skip trips that don't run on regular days
             trips[row["trip_id"]] = directions[f'{service_id}-{row["route_id"]} {row["trip_headsign"]}']

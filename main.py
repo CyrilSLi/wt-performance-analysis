@@ -36,7 +36,7 @@ try:
     for csv_file in csv_files:
         wrong_service_ids, unknown_trips = 0, 0
         min_ts, max_ts = float("inf"), float("-inf")
-        override_dirs = ["1-211 "] # Hardcoded case for standby trips
+        override_dirs = ["1-211 ", "2-211 ", "3-211 "] # Hardcoded case for standby trips
         with open(csv_file) as f:
             for row in tqdm(csv.DictReader(f), desc=f"Processing {csv_file}", total=line_count(csv_file), mininterval=0.5):
                 scheduled_time = row["Scheduled Time"]
@@ -203,7 +203,7 @@ with open("schedule-info.js", "r+") as f:
     schedule_info = json.loads(f.read())
     if schedule_start not in schedule_info["schedules"]:
         schedule_info["schedules"].append(schedule_start)
-    schedule_info["schedules"].sort()
+    schedule_info["schedules"].sort(reverse=True)
     f.seek(len(schedule_info_prefix))
     f.write(json.dumps(schedule_info, indent=4, sort_keys=True))
     f.truncate()
