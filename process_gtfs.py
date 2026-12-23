@@ -48,6 +48,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
             for i in range(1, 4):
                 directions.add(f'{i}-{row["route_id"]} {row["trip_headsign"]}')
     directions = {direction: i for i, direction in enumerate(sorted(directions))}
+    directions_reverse = {i: direction for direction, i in directions.items()}
 
     with open(f".cache/directions-{start_ts}.txt", "w") as f:
         f.write("\n".join(directions))
@@ -78,7 +79,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
             stops_in_trip = stops_per_trip.setdefault(trip_id, [])
             if stop_id in stops_in_trip:
                 if f"{stop_id}{arrival_time}{dir_index}" in stop_trips:
-                    raise NotImplementedError(f"{directions[dir_index]} has undistinguishable duplicate stops times at {stop_id}")
+                    raise NotImplementedError(f"{directions_reverse[dir_index]} has undistinguishable duplicate stops times at {stop_id}")
                 dupe_level = stops_in_trip.count(stop_id)
                 if dupe_level > 9:
                     raise NotImplementedError(f"Stop {stop_id} in trip {trip_id} has more than 9 duplicates")
@@ -90,7 +91,9 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
 
             trip_key = int(f"{stop_id}{arrival_time}{dir_index}")
             if trip_key in stop_trips:
-                raise ValueError(f"Duplicate trip key: {trip_key}")
+                del stop_trips[trip_key]
+                print(f"WARNING: Removing two {directions_reverse[dir_index]} trips at {stop_id} with the same time of {row['arrival_time']}")
+                continue
             stop_trips[trip_key] = (f"{trip_id}_{trip_runs[trip_id]}", int(row["stop_sequence"]))
     
     with open(f".cache/stop_trips-{start_ts}.pkl", "wb") as f:
