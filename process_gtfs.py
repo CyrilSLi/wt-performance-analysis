@@ -20,15 +20,20 @@ for gtfs_zip in glob("mdb-717-*.zip"):
         zf.extractall(".gtfs")
 
     with open(".gtfs/calendar.txt") as f_calendar:
-        start_date = next(csv.DictReader(f_calendar))["start_date"]
+        cal = list(csv.DictReader(f_calendar))
+        start_date, end_date = cal[0]["start_date"], cal[0]["end_date"]
+        if not all(row["start_date"] == start_date and row["end_date"] == end_date for row in cal[1:]):
+            raise ValueError("Inconsistent calendar dates")
+
         start_ts = int(calendar.timegm(time.strptime(start_date, "%Y%m%d")))
+        end_ts = int(calendar.timegm(time.strptime(end_date, "%Y%m%d"))) + 86400
 
     directions = set()
     with open(".gtfs/trips.txt") as f_trips:
         for row in tqdm(csv.DictReader(f_trips), total=line_count(".gtfs/trips.txt")):
             for i in range(1, 4):
                 directions.add(f'{i}-{row["route_id"]} {row["trip_headsign"]}')
-    directions = sorted(directions)
+    directions = {direction: i for i, direction in enumerate(sorted(directions))}
 
     with open(f".cache/directions-{start_ts}.txt", "w") as f:
         f.write("\n".join(directions))
@@ -39,7 +44,7 @@ for gtfs_zip in glob("mdb-717-*.zip"):
             service_id = int(row["service_id"])
             if service_id > 3:
                 continue # Skip trips that don't run on regular days
-            trips[row["trip_id"]] = directions.index(f'{service_id}-{row["route_id"]} {row["trip_headsign"]}')
+            trips[row["trip_id"]] = directions[f'{service_id}-{row["route_id"]} {row["trip_headsign"]}']
             trip_runs[row["trip_id"]] = row["block_id"]
 
     # Ensure that trip_keys are unique for duplicate stops by being longer than all non-duplicate trip IDs.
@@ -75,7 +80,7 @@ for gtfs_zip in glob("mdb-717-*.zip"):
             stop_trips[trip_key] = (f"{trip_id}_{trip_runs[trip_id]}", int(row["stop_sequence"]))
     
     with open(f".cache/stop_trips-{start_ts}.pkl", "wb") as f:
-        pickle.dump((directions, stop_trips, dupe_stops, dupe_stops_prefix), f)
+        pickle.dump((directions, stop_trips, dupe_stops, dupe_stops_prefix, end_ts), f)
 
     with open(".gtfs/stops.txt") as f_stops, open(f".cache/stops-{start_ts}.json", "w") as f:
         stops = {}

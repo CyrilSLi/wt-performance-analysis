@@ -1,19 +1,12 @@
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
-        if (url.pathname.endsWith("/data.js")) {
-            const acceptEncoding = request.headers.get("Accept-Encoding") || "";
-            let object;
+        const filename = url.pathname.split("/").pop();
+        if (filename.startsWith("data-") && filename.endsWith(".js")) {
             const headers = new Headers();
-
-            if (acceptEncoding.includes("br")) {
-                object = await env.MY_BUCKET.get("data.js.br");
-                headers.set("Content-Encoding", "br");
-            } else {
-                object = await env.MY_BUCKET.get("data.js");
-            }
-
+            const object = await env.MY_BUCKET.get(filename + ".br");
             object.writeHttpMetadata(headers);
+            headers.set("Content-Encoding", "br");
             headers.set("Content-Type", "application/javascript; charset=utf-8");
             headers.set("etag", object.httpEtag);
             headers.set("Access-Control-Allow-Origin", "*");
