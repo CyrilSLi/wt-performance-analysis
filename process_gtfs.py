@@ -66,7 +66,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
     trip_id_len_variation = max(len(str(trip_id)) for trip_id in trips.keys()) - min(len(str(trip_id)) for trip_id in trips.keys())
     dupe_stops_prefix = "0" * trip_id_len_variation
 
-    stop_trips, stops_per_trip, dupe_stops = {}, {}, {}
+    stop_trips, stops_per_trip, dupe_stops, spirit_dirs = {}, {}, {}, set()
     with open(".gtfs/stop_times.txt") as f_stop_times:
         for row in tqdm(csv.DictReader(f_stop_times), total=line_count(".gtfs/stop_times.txt")):
             trip_id = row["trip_id"]
@@ -75,6 +75,12 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
             arrival_time = f'{(int(row["arrival_time"][:2]) % 24):02d}{row["arrival_time"][2:].replace(":", "")}'
             stop_id = row["stop_id"]
             dir_index = trips[trip_id]
+
+            if (directions_reverse[dir_index].split()[0].lstrip("123") in ("-1", "-2", "-3")):
+                if (dir_index not in spirit_dirs):
+                    print(f"Skipping Downtown Spirit direction: {directions_reverse[dir_index]}")
+                    spirit_dirs.add(dir_index)
+                continue
 
             stops_in_trip = stops_per_trip.setdefault(trip_id, [])
             if stop_id in stops_in_trip:
