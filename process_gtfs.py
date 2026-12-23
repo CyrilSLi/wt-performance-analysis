@@ -27,9 +27,19 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
         start_date, end_date = cal[0]["start_date"], cal[0]["end_date"]
         if not all(row["start_date"] == start_date and row["end_date"] == end_date for row in cal[1:]):
             raise ValueError("Inconsistent calendar dates")
-
         start_ts = int(calendar.timegm(time.strptime(start_date, "%Y%m%d")))
         end_ts = int(calendar.timegm(time.strptime(end_date, "%Y%m%d"))) + 86400
+
+        services = {}
+        for row in cal:
+            if all(row[day] == "1" for day in ["monday", "tuesday", "wednesday", "thursday", "friday"]):
+                services[row["service_id"]] = 1
+            elif row["saturday"] == "1":
+                services[row["service_id"]] = 2
+            elif row["sunday"] == "1":
+                services[row["service_id"]] = 3
+        if len(services) != 3:
+            raise ValueError("Missing service IDs")
 
     directions = set()
     with open(".gtfs/trips.txt") as f_trips:
@@ -44,7 +54,7 @@ for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
     trips, trip_runs = {}, {}
     with open(".gtfs/trips.txt") as f_trips:
         for row in tqdm(csv.DictReader(f_trips), total=line_count(".gtfs/trips.txt")):
-            service_id = int(row["service_id"])
+            service_id = services[row["service_id"]]
             if service_id > 3:
                 continue # Skip trips that don't run on regular days
             trips[row["trip_id"]] = directions[f'{service_id}-{row["route_id"]} {row["trip_headsign"]}']

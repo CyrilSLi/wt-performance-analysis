@@ -67,13 +67,15 @@ try:
                 direction_key = f'{service_id}-{row["Route Number"]} {row["Route Destination"]}'
                 direction_index = directions.get(direction_key)
                 if direction_index is None:
-                    if direction_key not in override_dirs:
-                        print(f"WARNING: Unknown direction: {direction_key} (time: {datetime.fromtimestamp(timestamp, tz=timezone.utc)})")
-                        if input("Override this direction and continue? ").lower() == "y":
-                            override_dirs.append(direction_key)
-                        else:
-                            raise ValueError("Unknown direction")
-                    continue
+                    direction_index = directions.get(direction_key.replace("via ", "", 1))
+                    if direction_index is None:
+                        if direction_key not in override_dirs:
+                            print(f"WARNING: Unknown direction: {direction_key} (time: {datetime.fromtimestamp(timestamp, tz=timezone.utc)})")
+                            if input("Override this direction and continue? ").lower() == "y":
+                                override_dirs.append(direction_key)
+                            else:
+                                raise ValueError("Unknown direction")
+                        continue
 
                 trip_key = int(f'{row["Stop Number"]}{time_struct.tm_hour:02d}{time_struct.tm_min:02d}{time_struct.tm_sec:02d}{direction_index}')
                 if trip_key not in stop_trips:
