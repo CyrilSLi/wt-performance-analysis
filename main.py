@@ -18,8 +18,8 @@ print("Num\tStart Date\n" + "\n".join(f"{i}\t{datetime.fromtimestamp(schedule_st
 schedule, schedule_start = choice(list(zip(schedules, schedule_starts)), "Select the schedule to use: ", 1, 1)[0]
 directions, stop_trips, dupe_stops, dupe_stops_prefix, schedule_end = pickle.load(open(schedule, "rb"))
 
-csv_files = sorted(glob("Recent_Transit_On-Time_Performance_Data_*.csv"), reverse=True) + sorted(glob("on_time_performance_*.csv"), reverse=True)
-print("Num\tFile\n" + "\n".join(f"{i}\t{f}" for i, f in enumerate(csv_files)))
+csv_files = sorted(glob(".otp-data/Recent_Transit_On-Time_Performance_Data_*.csv"), reverse=True) + sorted(glob(".otp-data/on_time_performance_*.csv"), reverse=True)
+print("Num\tFile\n" + "\n".join(f"{i}\t{f.removeprefix('.otp-data/')}" for i, f in enumerate(csv_files)))
 csv_files = choice(csv_files, "Select CSV files to process: ", 1)
 
 
@@ -38,7 +38,7 @@ try:
         min_ts, max_ts = float("inf"), float("-inf")
         override_dirs = ["1-211 ", "2-211 ", "3-211 "] # Hardcoded case for standby trips
         with open(csv_file) as f:
-            for row in tqdm(csv.DictReader(f), desc=f"Processing {csv_file}", total=line_count(csv_file), mininterval=0.5):
+            for row in tqdm(csv.DictReader(f), desc=f"Processing {csv_file.removeprefix('.otp-data/')}", total=line_count(csv_file), mininterval=0.5):
                 scheduled_time = row["Scheduled Time"]
                 if (" " in scheduled_time): # Human-readable format
                     time_struct = time.strptime(scheduled_time, "%Y %b %d %I:%M:%S %p")

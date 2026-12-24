@@ -11,11 +11,11 @@ from utils import choice, line_count
 
 
 
-feeds = sorted(glob("mdb-717-*.zip"), reverse=True)
-print("Num\tFile\n" + "\n".join(f"{i}\t{f}" for i, f in enumerate(feeds)))
+feeds = sorted(glob(".gtfs-feeds/mdb-717-*.zip"), reverse=True)
+print("Num\tFile\n" + "\n".join(f"{i}\t{f.removeprefix('.gtfs-feeds/')}" for i, f in enumerate(feeds)))
 
 for gtfs_zip in choice(feeds, "Select feeds to process: ", 1):
-    print(f"Processing {gtfs_zip}...")
+    print(f"Processing {gtfs_zip.removeprefix('.gtfs-feeds/')}")
     for i in glob(".gtfs/*"):
         if i != ".gtfs/.gitkeep":
             os.remove(i)
