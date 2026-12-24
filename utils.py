@@ -1,5 +1,5 @@
+from datetime import datetime, timezone
 import subprocess
-from base64 import b64encode
 
 def line_count(path):
     return int(subprocess.check_output(["wc", "-l", path]).decode("utf-8").strip().split()[0]) - 1
@@ -60,3 +60,9 @@ def choice(ls, question, min_len=0, max_len=0):
             return [j for i, j in enumerate(ls) if i in indices]
         except Exception as e:
                 print ("Error parsing list selection:", e)
+
+def repr_schedule_start(start_ts):
+    return f"{start_ts}: {datetime.fromtimestamp(start_ts, tz=timezone.utc).strftime('%B %d, %Y')}"
+
+def file_schedule(file_path):
+    return int(file_path.split("-")[-1].split(".")[0])

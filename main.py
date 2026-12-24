@@ -7,13 +7,13 @@ from glob import glob
 import brotli
 from tqdm import tqdm
 
-from utils import line_count, choice
+from utils import choice, file_schedule, line_count, repr_schedule_start
 
 
 
 schedules = sorted(glob(".cache/stop_trips-*.pkl"), reverse=True)
-schedule_starts = [int(f.split("-")[-1].split(".")[0]) for f in schedules]
-print("Num\tStart Date\n" + "\n".join(f"{i}\t{datetime.fromtimestamp(schedule_start, tz=timezone.utc).strftime("%B %d, %Y")}" for i, schedule_start in enumerate(schedule_starts)))
+schedule_starts = [file_schedule(f) for f in schedules]
+print("Num\tStart Date\n" + "\n".join(f"{i}\t{repr_schedule_start(schedule_start)}" for i, schedule_start in enumerate(schedule_starts)))
 
 schedule, schedule_start = choice(list(zip(schedules, schedule_starts)), "Select the schedule to use: ", 1, 1)[0]
 directions, stop_trips, dupe_stops, dupe_stops_prefix, schedule_end = pickle.load(open(schedule, "rb"))
@@ -24,12 +24,10 @@ csv_files = choice(csv_files, "Select CSV files to process: ", 1)
 
 
 
-
 def print_stats(wrong_service_ids, unknown_trips, min_ts, max_ts):
     print(f"Found and excluded {wrong_service_ids} rows with wrong day of week")
     print(f"Found and excluded {unknown_trips} rows with unknown trips")
     print(f"Date range: {time.strftime('%B %d, %Y', time.gmtime(min_ts))} to {time.strftime('%B %d, %Y', time.gmtime(max_ts))}")
-
 
 stop_times = {}
 try:

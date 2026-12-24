@@ -1,6 +1,5 @@
 # Built-in modules
 import calendar, csv, json, os, pickle, time
-from base64 import b64encode
 from glob import glob
 from zipfile import ZipFile
 
